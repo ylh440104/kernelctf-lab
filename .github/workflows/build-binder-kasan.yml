@@ -4,11 +4,14 @@ on:
     inputs:
       ref:
         required: true
-        default: 'b6a9fa34ce4187cb69d3c588a4bbffc31ce5db8f'
+        default: 'master'
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    env:
+      CC: clang
+      LLVM: '1'
     steps:
       - name: free disk space
         run: |
@@ -20,24 +23,23 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential flex bison libssl-dev libelf-dev \
             libncurses-dev bc pkg-config dwarves zstd cpio kmod rsync git \
-            libdw-dev libelf-dev elfutils python3-setuptools \
+            libdw-dev elfutils python3-setuptools \
             clang lld llvm libclang-dev rustc cargo bindgen
+          rustc --version
+          bindgen --version
+          clang --version | head -1
+          pahole --version
       - name: fetch linux
         run: |
           git init linux && cd linux
           git remote add origin https://github.com/torvalds/linux.git
           R="${{ github.event.inputs.ref }}"
-          if git fetch --depth 1 origin "$R"; then
-            echo "fetched by sha"
-          elif git fetch --depth 1 origin "refs/tags/$R"; then
-            echo "fetched by tag"
-          else
-            echo "fallback to master"; git fetch --depth 1 origin master
-          fi
+          if git fetch --depth 1 origin "$R"; then echo "fetched by sha"
+          elif git fetch --depth 1 origin "refs/tags/$R"; then echo "fetched by tag"
+          else echo "fallback master"; git fetch --depth 1 origin master; fi
           git checkout FETCH_HEAD
           echo "HEAD=$(git rev-parse HEAD)"
-          head -5 Makefile
-      - name: apply syzbot config
+      - name: apply config with rust enabled
         run: |
           cd linux
           for t in 1 2 3; do
@@ -45,40 +47,41 @@ jobs:
             sleep 4
           done
           wc -c .config
-          grep -cE '^CONFIG_' .config
-          make olddefconfig
-          echo '=== verify syzbot-grade options ==='
-          grep -E '^CONFIG_(KASAN|KCOV|FAULT_INJECTION|FAIL_FUTEX|USER_NS|IO_URING|FAILSLAB|DEBUG_INFO)=' .config
-          grep -E 'KASAN_INLINE|KCOV_INSTRUMENT_ALL|FAULT_INJECTION_DEBUG_FS' .config | head -8
-          echo '=== options we must keep OFF for build stability ==='
-          ./scripts/config --file .config -d SLAB_VIRTUAL -d RANDOMIZE_BASE -d KASAN_VMALLOC -d GENDWARFKSYMS || true
-          echo '=== enable Rust + Android Binder (syzbot never does this) ==='
-          ./scripts/config --file .config -e RUST -e ANDROID_BINDER_IPC_RUST || true
+          echo '=== strip things that block RUST ==='
+          ./scripts/config --file .config \
+            -d MODVERSIONS -d GCC_PLUGINS -d RANDSTRUCT -d SLAB_VIRTUAL \
+            -d RANDOMIZE_BASE -d KASAN_VMALLOC -d GENDWARFKSYMS || true
+          echo '=== enable RUST + Android Binder ==='
+          ./scripts/config --file .config -e RUST -e ANDROID_BINDER_IPC_RUST
           ./scripts/config --file .config --set-str ANDROID_BINDER_DEVICES 'binder,hwbinder,vndbinder'
           make olddefconfig
-          grep -E 'CONFIG_RUST=|CONFIG_ANDROID_BINDER' .config || true
-          grep -E 'CONFIG_SLAB_VIRTUAL|CONFIG_RANDOMIZE_BASE|CONFIG_KASAN_VMALLOC' .config || true
-      - name: check rust toolchain
-        run: |
-          rustc --version; bindgen --version; clang --version | head -1
-          grep -n 'RUST_MIN_VERSION\|rustc' linux/scripts/min-tool-version.sh | head
+          echo '=== HARD VERIFY (fail fast) ==='
+          echo "--- compiler ---"; grep -E '^CONFIG_CC_IS_CLANG=|^CONFIG_LD_IS_LLD=' .config || true
+          echo "--- rust ---"; grep -E '^CONFIG_RUST=|^CONFIG_RUST_IS_AVAILABLE=|^CONFIG_HAVE_RUST=' .config || true
+          echo "--- binder ---"; grep -E '^CONFIG_ANDROID_BINDER' .config || true
+          echo "--- kasan ---"; grep -E '^CONFIG_KASAN=|^CONFIG_KASAN_INLINE=' .config || true
+          if ! grep -q '^CONFIG_RUST=y' .config; then echo 'RUST_NOT_ENABLED'; exit 1; fi
+          if ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' .config; then echo 'BINDER_NOT_ENABLED'; exit 1; fi
+          if ! grep -q '^CONFIG_KASAN=y' .config; then echo 'KASAN_NOT_ENABLED'; exit 1; fi
+          echo 'CONFIG_OK'
       - name: build
-        env:
-          CC: clang
-          LLVM: '1'
         run: |
           cd linux
-          make -j$(nproc) bzImage > /tmp/build.log 2>&1 || { echo BUILD_FAIL; tail -120 /tmp/build.log; exit 1; }
-          make -j$(nproc) vmlinux > /tmp/vmlog 2>&1 || { echo VMLINUX_FAIL; tail -60 /tmp/vmlog; exit 1; }
+          make -j$(nproc) bzImage > /tmp/build.log 2>&1 || { echo BUILD_FAIL; tail -150 /tmp/build.log; exit 1; }
+          make -j$(nproc) vmlinux > /tmp/vmlog 2>&1 || { echo VMLINUX_FAIL; tail -80 /tmp/vmlog; exit 1; }
           ls -lh arch/x86/boot/bzImage vmlinux
+          echo '=== binder symbols (must be > 0 real ones) ==='
+          nm vmlinux | grep -i 'rust_binder\|binder_ioctl\|binderfs' | head -10 || true
+          nm vmlinux | grep -c 'rust_binder' || true
+          echo '=== kasan ==='
           nm vmlinux | grep -cE '__asan_load|kasan_report' || true
       - name: package
         run: |
           mkdir -p dist
           cp linux/arch/x86/boot/bzImage dist/bzImage
           cp linux/vmlinux dist/vmlinux
-          cp linux/.config dist/.config
-          cd dist && sha256sum bzImage vmlinux .config > SHA256SUMS && cat SHA256SUMS
+          cp linux/.config dist/kconfig.txt
+          cd dist && sha256sum bzImage vmlinux kconfig.txt > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
