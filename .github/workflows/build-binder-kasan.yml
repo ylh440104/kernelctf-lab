@@ -18,17 +18,21 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           sudo apt-get clean
           df -h /
-      - name: deps
+      - name: deps (clang + rustup)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential flex bison libssl-dev libelf-dev \
             libncurses-dev bc pkg-config dwarves zstd cpio kmod rsync git \
-            libdw-dev elfutils python3-setuptools \
-            clang lld llvm libclang-dev rustc cargo bindgen
+            libdw-dev elfutils python3-setuptools clang lld llvm libclang-dev
+          curl -sSf https://sh.rustup.rs -o /tmp/rs.sh
+          sh /tmp/rs.sh -y --default-toolchain stable --profile minimal --component rust-src
+          . "$HOME/.cargo/env"
+          rustup target add x86_64-unknown-none
+          cargo install --locked bindgen-cli
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> $GITHUB_ENV
           rustc --version
           bindgen --version
           clang --version | head -1
-          pahole --version
       - name: fetch linux
         run: |
           git init linux && cd linux
@@ -39,6 +43,18 @@ jobs:
           else echo "fallback master"; git fetch --depth 1 origin master; fi
           git checkout FETCH_HEAD
           echo "HEAD=$(git rev-parse HEAD)"
+      - name: rust toolchain probe
+        run: |
+          cd linux
+          set +e
+          bash scripts/min-tool-version.sh rustc
+          rustc --version
+          rustc --print sysroot
+          rustc --print target-list | grep -c x86_64-unknown-none
+          bash scripts/rust_is_available.sh
+          echo "rust_is_available_rc=$?"
+          bash scripts/min-tool-version.sh bindgen
+          bindgen --version
       - name: apply config with rust enabled
         run: |
           cd linux
@@ -47,32 +63,29 @@ jobs:
             sleep 4
           done
           wc -c .config
-          echo '=== strip things that block RUST ==='
           ./scripts/config --file .config \
             -d MODVERSIONS -d GCC_PLUGINS -d RANDSTRUCT -d SLAB_VIRTUAL \
             -d RANDOMIZE_BASE -d KASAN_VMALLOC -d GENDWARFKSYMS || true
-          echo '=== enable RUST + Android Binder ==='
           ./scripts/config --file .config -e RUST -e ANDROID_BINDER_IPC_RUST
           ./scripts/config --file .config --set-str ANDROID_BINDER_DEVICES 'binder,hwbinder,vndbinder'
-          make olddefconfig
-          echo '=== HARD VERIFY (fail fast) ==='
-          echo "--- compiler ---"; grep -E '^CONFIG_CC_IS_CLANG=|^CONFIG_LD_IS_LLD=' .config || true
-          echo "--- rust ---"; grep -E '^CONFIG_RUST=|^CONFIG_RUST_IS_AVAILABLE=|^CONFIG_HAVE_RUST=' .config || true
-          echo "--- binder ---"; grep -E '^CONFIG_ANDROID_BINDER' .config || true
-          echo "--- kasan ---"; grep -E '^CONFIG_KASAN=|^CONFIG_KASAN_INLINE=' .config || true
+          make olddefconfig 2>&1 | tail -30
+          echo '=== HARD VERIFY ==='
+          for k in RUST RUST_IS_AVAILABLE ANDROID_BINDER_IPC_RUST KASAN CC_IS_CLANG; do
+            grep -E "^CONFIG_$k=" .config || echo "CONFIG_$k  <missing>"
+          done
           if ! grep -q '^CONFIG_RUST=y' .config; then echo 'RUST_NOT_ENABLED'; exit 1; fi
           if ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' .config; then echo 'BINDER_NOT_ENABLED'; exit 1; fi
           if ! grep -q '^CONFIG_KASAN=y' .config; then echo 'KASAN_NOT_ENABLED'; exit 1; fi
-          echo 'CONFIG_OK'
+          echo CONFIG_OK
       - name: build
         run: |
           cd linux
           make -j$(nproc) bzImage > /tmp/build.log 2>&1 || { echo BUILD_FAIL; tail -150 /tmp/build.log; exit 1; }
           make -j$(nproc) vmlinux > /tmp/vmlog 2>&1 || { echo VMLINUX_FAIL; tail -80 /tmp/vmlog; exit 1; }
           ls -lh arch/x86/boot/bzImage vmlinux
-          echo '=== binder symbols (must be > 0 real ones) ==='
-          nm vmlinux | grep -i 'rust_binder\|binder_ioctl\|binderfs' | head -10 || true
+          echo '=== binder symbols ==='
           nm vmlinux | grep -c 'rust_binder' || true
+          nm vmlinux | grep -iE ' binder_ioctl|rust_binder_main|binderfs' | head -5 || true
           echo '=== kasan ==='
           nm vmlinux | grep -cE '__asan_load|kasan_report' || true
       - name: package
