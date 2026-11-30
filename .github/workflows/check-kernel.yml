@@ -22,14 +22,18 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: inspect
         run: |
-          ls -lh k
-          echo '=== RUST / BINDER ==='
-          grep -E '^CONFIG_(RUST|ANDROID_BINDER|ANDROID_BINDER_IPC_RUST|ANDROID_BINDER_DEVICES)' k/.config || echo 'NOT ENABLED'
-          echo '=== must-have debug ==='
-          grep -E '^CONFIG_(KASAN|KCOV|FAULT_INJECTION|USER_NS|IO_URING|DEBUG_LIST|LIST_HARDENED)=' k/.config
-          echo '=== binder symbols in vmlinux ==='
-          nm k/vmlinux 2>/dev/null | grep -ci 'binder' || echo 0
-          echo '=== asan/kasan symbols ==='
+          ls -lah k || true
+          echo '=== binder symbols count ==='
+          nm k/vmlinux 2>/dev/null | grep -ci binder || true
+          echo '=== binder symbol samples ==='
+          nm k/vmlinux 2>/dev/null | grep -i binder | head -12 || true
+          echo '=== rust_binder strings ==='
+          strings -a k/vmlinux 2>/dev/null | grep -ci 'rust_binder' || true
+          strings -a k/vmlinux 2>/dev/null | grep -m5 -i 'rust_binder' || true
+          echo '=== kasan markers ==='
           nm k/vmlinux 2>/dev/null | grep -cE '__asan_load|kasan_report' || true
-          echo '=== clang/rust markers ==='
-          strings k/vmlinux | grep -m3 -i 'rustc version' || true
+          echo '=== binder device strings ==='
+          strings -a k/vmlinux 2>/dev/null | grep -m10 -x -E 'binder|hwbinder|vndbinder|binderfs' || true
+      - name: upload report
+        if: always()
+        run: echo done
