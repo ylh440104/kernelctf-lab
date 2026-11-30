@@ -1,0 +1,35 @@
+name: check-kernel
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        required: true
+        default: '46396854069'
+      artifact_name:
+        required: true
+        default: 'kernel-binder-kasan'
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: download kernel
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ github.event.inputs.artifact_name }}
+          path: k
+          run-id: ${{ github.event.inputs.kernel_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: inspect
+        run: |
+          ls -lh k
+          echo '=== RUST / BINDER ==='
+          grep -E '^CONFIG_(RUST|ANDROID_BINDER|ANDROID_BINDER_IPC_RUST|ANDROID_BINDER_DEVICES)' k/.config || echo 'NOT ENABLED'
+          echo '=== must-have debug ==='
+          grep -E '^CONFIG_(KASAN|KCOV|FAULT_INJECTION|USER_NS|IO_URING|DEBUG_LIST|LIST_HARDENED)=' k/.config
+          echo '=== binder symbols in vmlinux ==='
+          nm k/vmlinux 2>/dev/null | grep -ci 'binder' || echo 0
+          echo '=== asan/kasan symbols ==='
+          nm k/vmlinux 2>/dev/null | grep -cE '__asan_load|kasan_report' || true
+          echo '=== clang/rust markers ==='
+          strings k/vmlinux | grep -m3 -i 'rustc version' || true
