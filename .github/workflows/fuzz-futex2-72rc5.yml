@@ -121,6 +121,8 @@ jobs:
           sudo mount -o loop trixie.img /tmp/mnt
           sudo mkdir -p /tmp/mnt/etc/systemd/system/multi-user.target.wants
           sudo ln -sf /lib/systemd/system/networking.service /tmp/mnt/etc/systemd/system/multi-user.target.wants/networking.service
+          printf '%s\n' '[Unit]' 'Description=mount binderfs and expose /dev/binder' 'DefaultDependencies=no' 'After=systemd-udev-trigger.service' 'Before=multi-user.target' '' '[Service]' 'Type=oneshot' 'RemainAfterExit=yes' 'ExecStart=/bin/sh -c "mkdir -p /dev/binderfs && mount -t binder binder /dev/binderfs && ln -sf binderfs/binder /dev/binder && ln -sf binderfs/hwbinder /dev/hwbinder && ln -sf binderfs/vndbinder /dev/vndbinder"' '' '[Install]' 'WantedBy=multi-user.target' | sudo tee /tmp/mnt/etc/systemd/system/binder-mount.service > /dev/null
+          sudo ln -sf /etc/systemd/system/binder-mount.service /tmp/mnt/etc/systemd/system/multi-user.target.wants/binder-mount.service
           sudo umount /tmp/mnt
           cp trixie.img trixie.id_rsa "$GITHUB_WORKSPACE/work/img/"
           chmod 600 "$GITHUB_WORKSPACE/work/img/trixie.id_rsa"
