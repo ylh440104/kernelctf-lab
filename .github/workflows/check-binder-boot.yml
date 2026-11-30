@@ -1,0 +1,84 @@
+name: check-binder-boot
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        required: true
+        default: '46414294451'
+      artifact_name:
+        required: true
+        default: 'kernel-binder-kasan'
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils e2fsprogs debootstrap
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: download kernel
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ github.event.inputs.artifact_name }}
+          path: work/kernel
+          run-id: ${{ github.event.inputs.kernel_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: prepare image
+        run: |
+          mkdir -p work/img
+          curl -sL --max-time 60 https://raw.githubusercontent.com/google/syzkaller/master/tools/create-image.sh -o /tmp/create-image.sh
+          chmod +x /tmp/create-image.sh
+          cd work/img
+          sudo env ADD_PACKAGE="openssh-server,iproute2,util-linux,kmod,procps" bash /tmp/create-image.sh -d trixie 2>&1 | tail -3
+          sudo chown -R "$(id -u):$(id -g)" trixie.img trixie.id_rsa
+          {
+            echo '#!/bin/bash'
+            echo 'exec > /dev/console 2>&1'
+            echo 'echo "=== BINDERCHECK START ==="'
+            echo 'uname -a'
+            echo "echo '--- /dev/binder* ---'; ls -l /dev/binder* /dev/hwbinder /dev/vndbinder 2>&1"
+            echo "echo '--- /proc/misc ---'; cat /proc/misc"
+            echo "echo '--- dmesg binder ---'; dmesg | grep -i binder | head -20"
+            echo "echo '--- binderfs mount ---'; mkdir -p /tmp/bb; mount -t binder none /tmp/bb 2>&1; ls -l /tmp/bb 2>&1"
+            echo "echo '--- try open ---'; for d in /dev/binder /dev/hwbinder /dev/vndbinder /tmp/bb/binder; do [ -e \$d ] && { exec 9<>\$d && echo \"open ok: \$d\"; exec 9>&-; } || echo \"missing: \$d\"; done"
+            echo 'echo "=== BINDERCHECK END ==="'
+            echo 'sync'
+            echo 'poweroff -f'
+          } > autorun.sh
+          chmod 755 autorun.sh
+          sudo mkdir -p /tmp/mnt
+          sudo mount -o loop trixie.img /tmp/mnt
+          sudo cp autorun.sh /tmp/mnt/root/autorun.sh
+          sudo chmod 755 /tmp/mnt/root/autorun.sh
+          printf '%s\n' '[Unit]' 'Description=autorun' 'After=multi-user.target' '' '[Service]' 'Type=oneshot' 'ExecStart=/root/autorun.sh' 'StandardOutput=null' 'StandardError=null' 'TTYPath=/dev/ttyS0' 'StandardInput=null' 'Restart=no' '' '[Install]' 'WantedBy=multi-user.target' | sudo tee /tmp/mnt/etc/systemd/system/autorun.service > /dev/null
+          sudo ln -sf /etc/systemd/system/autorun.service /tmp/mnt/etc/systemd/system/multi-user.target.wants/autorun.service
+          sudo umount /tmp/mnt
+      - name: boot
+        run: |
+          set +e
+          K=$(find work/kernel -name 'bzImage' | head -1)
+          IMG="$GITHUB_WORKSPACE/work/img/trixie.img"
+          timeout 300 qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 \
+            -kernel "$K" -drive "file=$IMG,format=raw,if=virtio" \
+            -append "root=/dev/vda console=ttyS0 oops=panic panic=1 net.ifnames=0 numa=fake=1" \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+            -nographic -no-reboot > serial.log 2>&1
+          echo "=== serial $(wc -c < serial.log) bytes ==="
+          sed -n '/BINDERCHECK START/,/BINDERCHECK END/p' serial.log
+          echo '=== kasan init ==='
+          grep -m3 -i 'KernelAddressSanitizer' serial.log
+          echo '=== binder kernel lines ==='
+          grep -i 'binder' serial.log | head -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: binder-boot-check
+          path: serial.log
