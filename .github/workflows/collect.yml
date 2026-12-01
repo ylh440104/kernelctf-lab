@@ -1,0 +1,58 @@
+name: collect
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        required: true
+        default: '46550345335'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: gather
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUNS: ${{ github.event.inputs.runs }}
+        run: |
+          mkdir -p results
+          OUT=results/summary.txt
+          : > $OUT
+          for rid in $RUNS; do
+            echo "### run $rid" >> $OUT
+            for shard in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+              for kind in workdir results; do
+                name="${kind}-futex2-shard${shard}"
+                d=$(mktemp -d)
+                if gh run download "$rid" -n "$name" -D "$d" >/dev/null 2>&1; then
+                  if [ "$kind" = "results" ]; then
+                    grep -oE 'corpus=[0-9]+ coverage=[0-9]+ exec total=[0-9]+' "$d/syz-manager.log" 2>/dev/null | tail -1 | sed "s/^/  ${name}: /" >> $OUT
+                  else
+                    cd "$d"
+                    for c in crashes/*/; do
+                      [ -d "$c" ] || continue
+                      echo "  CRASH $c" >> "$GITHUB_WORKSPACE/$OUT"
+                      sed 's/^/    /' "$c/description" >> "$GITHUB_WORKSPACE/$OUT" 2>/dev/null
+                      head -c 3000 "$c/report0" 2>/dev/null | sed 's/^/    /' >> "$GITHUB_WORKSPACE/$OUT"
+                      echo "" >> "$GITHUB_WORKSPACE/$OUT"
+                    done
+                    cd "$GITHUB_WORKSPACE"
+                  fi
+                fi
+                rm -rf "$d"
+              done
+            done
+          done
+          echo "=== summary size: $(wc -c < $OUT) ==="
+          head -100 $OUT
+      - name: push summary
+        run: |
+          git config user.name collect-bot
+          git config user.email collect-bot@users.noreply.github.com
+          git add results/summary.txt
+          git commit -m "collect: ${{ github.event.inputs.runs }}" || echo "nothing to commit"
+          git push || true
