@@ -1,0 +1,14 @@
+##### copy_folio_from_iter_atomic
+-- https://syzkaller.appspot.com/upstream
+>KASAN: use-after-free Read in copy_folio_from_iter_atomic (2)<
+>KCSAN: data-race in copy_folio_from_iter_atomic / copy_folio_from_iter_atomic<
+>KCSAN: data-race in copy_folio_from_iter_atomic / fat12_ent_put (6)<
+>KCSAN: data-race in copy_folio_from_iter_atomic / fat16_ent_put (2)<
+>KCSAN: data-race in copy_folio_from_iter_atomic / fat_write_inode<
+-- https://syzkaller.appspot.com/upstream/fixed
+##### blk_request_module
+-- https://syzkaller.appspot.com/upstream
+>possible deadlock in blk_request_module (2)<
+-- https://syzkaller.appspot.com/upstream/fixed
+##### git log iov_iter
+fatal: your current branch 'master' does not have any commits yet
