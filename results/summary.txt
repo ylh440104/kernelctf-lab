@@ -1,4 +1,4 @@
-### run 46550345335
+### run 46671975310
   CRASH crashes/1fbe6bf41c0e60d851fa8de9de6a084e419a5357/
     WARNING in xfrm_output_resume
     ------------[ cut here ]------------
@@ -37,6 +37,68 @@
      kthread+0x38b/0x480 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/kthread.c:436
      ret_from_fork+0x514/0xb70 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kernel/process.c:158
      ret_
+  CRASH crashes/5e825254fe8b706c3055380f64e655d635c5b449/
+    WARNING in hci_conn_timeout
+    ------------[ cut here ]------------
+    refcnt < 0
+    WARNING: net/bluetooth/hci_conn.c:655 at hci_conn_timeout+0xff/0x2c0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/bluetooth/hci_conn.c:655, CPU#1: kworker/u9:2/84066
+    Modules linked in:
+    CPU: 1 UID: 0 PID: 84066 Comm: kworker/u9:2 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
+    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
+    Workqueue: hci1 hci_conn_timeout
+    RIP: 0010:hci_conn_timeout+0xff/0x2c0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/bluetooth/hci_conn.c:655
+    Code: 48 89 df e8 b3 1f 0a 00 eb 07 e8 4c e2 d5 f6 b0 13 0f b6 f0 48 89 df 5b 41 5c 41 5e 41 5f 5d e9 27 a7 fe ff e8 32 e2 d5 f6 90 <0f> 0b 90 eb 8c 44 89 f9 80 e1 07 80 c1 03 38 c1 0f 8c 31 ff ff ff
+    RSP: 0018:ffff88805cf27ab0 EFLAGS: 00010293
+    RAX: ffffffff8af20dde RBX: ffff888075424000 RCX: ffff88802ec3ddc0
+    RDX: 0000000000000000 RSI: 00000000ffffffff RDI: 0000000000000000
+    RBP: 00000000ffffffff R08: ffff888075424013 R09: 1ffff1100ea84802
+    R10: dffffc0000000000 R11: ffffed100ea84803 R12: dffffc0000000000
+    R13: 0000000000000001 R14: ffff888075424a50 R15: ffff888075424010
+    FS:  0000000000000000(0000) GS:ffff88810c88e000(0000) knlGS:0000000000000000
+    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+    CR2: 00007fa9f14ff064 CR3: 0000000075e76000 CR4: 0000000000350ef0
+    Call Trace:
+     <TASK>
+     process_one_work home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/workqueue.c:3497 [inline]
+     process_scheduled_works+0xcb9/0x1920 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/workqueue.c:3580
+     worker_thread+0x8a2/0xda0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/workqueue.c:3661
+     kthread+0x38b/0x480 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/kthread.c:436
+     ret_from_fork+0x514/0xb70 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kernel/process.c:158
+     ret_from_fork_asm+0x1a/0x30 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/entry_64.S:245
+     </TASK>
+    
+    <<<<<<<<<<<<<<< tail report >>>>>>>>>>>>>>>
+    
+    SYZFAIL: failed to recv rpc
+    fd=3 want=4 recv=0 n=0 (errno 9: Bad file descriptor)
+    Connection to localhost closed by remote host.
+    
+    <<<<<<<<<<<<<<< tail report >>>>>>>>>>>>>>>
+    
+    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+    CR2: 00007fa9f14ff064 CR3: 0000000075e76000 CR4: 0000000000350ef0
+    Call Trace:
+     <TASK>
+     process_scheduled_works+0xcb9/0x1920
+     worker_thread+0x8a2/0xda0
+     kthread+0x38b/0x480
+     ret_from_fork+0x514/0xb70
+     ret_from_fork_asm+0x1a/0x30
+     </TASK>
+    Kernel panic - not syncing: kernel: panic_on_warn set ...
+    CPU: 1 UID: 0 PID: 84066 Comm: kworker/u9:2 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
+    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
+    Workqueue: hci1 hci_conn_timeout
+    Call Trace:
+     <TASK>
+     vpanic+0x26f/0x710
+     panic+0xc5/0xd0
+     __warn+0x315/0x4c0
+     __report_bug+0x273/0x580
+     report_bug+0x16b/0x220
+     handle_bug+0x9c/0x200
+     exc_invalid_op+0x1a/0x50
+     
   CRASH crashes/ba5a3f0ea0105f73f7c9d3e72a0433f43bc9f173/
     WARNING in udmabuf_create
     ------------[ cut here ]------------
@@ -122,8 +184,8 @@
     RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
     RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
     R10: 0000000000000000 R11: 000
-  results-futex2-shard0: corpus=8966 coverage=79076 exec total=203947
-### run 46550356649
+  results-futex2-shard0: corpus=10156 coverage=82252 exec total=185187
+### run 46671988811
   CRASH crashes/1fbe6bf41c0e60d851fa8de9de6a084e419a5357/
     WARNING in xfrm_output_resume
     ------------[ cut here ]------------
@@ -244,171 +306,10 @@
     RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
     RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
     R10: 0000000000000000 R11: 0000000000000246 R12: 
-  results-futex2-shard1: corpus=7359 coverage=72215 exec total=184413
-### run 46550368930
-  CRASH crashes/ba5a3f0ea0105f73f7c9d3e72a0433f43bc9f173/
-    WARNING in udmabuf_create
-    ------------[ cut here ]------------
-    !(flags & __GFP_NOWARN)
-    WARNING: mm/slub.c:7151 at __kvmalloc_node_noprof+0x7a5/0x830 home/runner/work/kernelctf-lab/kernelctf-lab/linux/mm/slub.c:7151, CPU#0: syz.1.7130/49710
-    Modules linked in:
-    CPU: 0 UID: 0 PID: 49710 Comm: syz.1.7130 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
-    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
-    RIP: 0010:__kvmalloc_node_noprof+0x7a5/0x830 home/runner/work/kernelctf-lab/kernelctf-lab/linux/mm/slub.c:7151
-    Code: ff 48 c7 c7 10 c2 29 90 48 89 de e8 85 f4 fb 02 e9 15 fc ff ff 48 c7 c7 50 c2 29 90 48 89 de e8 71 f4 fb 02 e9 46 fc ff ff 90 <0f> 0b 90 31 db e9 00 fe ff ff 90 0f 0b 90 e9 55 ff ff ff 49 83 7f
-    RSP: 0018:ffff88805d74fae0 EFLAGS: 00010246
-    RAX: 0000000000000100 RBX: 0000000000000000 RCX: 8000000000000001
-    RDX: 0000008000800060 RSI: ffffffff8c8fd160 RDI: ffffffff8c8fd120
-    RBP: ffffffff866a6286 R08: 00000000000028c0 R09: 00000000ffffffff
-    R10: dffffc0000000000 R11: fffffbfff2382258 R12: 0000008000800060
-    R13: 00000000000028c0 R14: 000000000000001c R15: 00000000ffffffff
-    FS:  00007f46b5bea6c0(0000) GS:ffff88810c78e000(0000) knlGS:0000000000000000
-    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 000000110c35fba7 CR3: 0000000074878000 CR4: 0000000000350ef0
-    Call Trace:
-     <TASK>
-     init_udmabuf home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/dma-buf/udmabuf.c:193 [inline]
-     udmabuf_create+0x2e6/0xf60 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/dma-buf/udmabuf.c:386
-     udmabuf_ioctl_create_list home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/dma-buf/udmabuf.c:484 [inline]
-     udmabuf_ioctl+0x29a/0x300 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/dma-buf/udmabuf.c:499
-     vfs_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:52 [inline]
-     __do_sys_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:598 [inline]
-     __se_sys_ioctl+0xfc/0x170 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:584
-     do_syscall_x64 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:61 [inline]
-     do_syscall_64+0x171/0x540 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:89
-     entry_SYSCALL_64_after_hwframe+0x77/0x7f
-    RIP: 0033:0x7f46b4dc198d
-    Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 e8 ff ff ff f7 d8 64 89 01 48
-    RSP: 002b:00007f46b5be9ff8 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
-    RAX: ffffffffffffffda RBX: 00007f46b5055fa0 RCX: 00007f46b4dc198d
-    RDX: 0000200000014540 RSI: 0000000040087543 RDI: 0000000000000005
-    RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
-    R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000000
-    R13: 00007f46b517f8c0 R14: 00007f46b5beace4 R15: 00007f46b517f9b7
-     </TASK>
-    
-    <<<<<<<<<<<<<<< tail report >>>>>>>>>>>>>>>
-    
-    Modules linked in:
-    CPU
-  CRASH crashes/c2f9fc7e5ae6be726fc42c702488f93feb4de89a/
-    WARNING in __kvm_gpc_refresh
-    ------------[ cut here ]------------
-    kvm_is_error_gpa(gpa) == kvm_is_error_hva(uhva)
-    WARNING: arch/x86/kvm/../../../virt/kvm/pfncache.c:267 at __kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267, CPU#0: syz.2.18324/160088
-    Modules linked in:
-    CPU: 0 UID: 0 PID: 160088 Comm: syz.2.18324 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
-    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
-    RIP: 0010:__kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267
-    Code: c6 05 56 0d 69 10 01 48 c7 c7 7d 89 72 8e be 49 04 00 00 48 c7 c2 40 41 22 8c e8 59 7a 62 00 e9 4a ee ff ff e8 6f ba 86 00 90 <0f> 0b 90 bb ea ff ff ff 49 bf 00 00 00 00 00 fc ff df e9 04 f6 ff
-    RSP: 0018:ffff888073a47200 EFLAGS: 00010287
-    RAX: ffffffff814135a1 RBX: ffff888000000000 RCX: 0000000000080000
-    RDX: ffffc9000dc89000 RSI: 000000000000037d RDI: 000000000000037e
-    RBP: ffff888073a47388 R08: ffffffff91c112bf R09: 1ffffffff2382257
-    R10: dffffc0000000000 R11: fffffbfff2382258 R12: 1ffff1100e748e54
-    R13: ffff888064441b78 R14: ffff888000000000 R15: ffffffffffffff01
-    FS:  00007f20b467b6c0(0000) GS:ffff88810c78e000(0000) knlGS:0000000000000000
-    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 000000110c2b3642 CR3: 0000000073793000 CR4: 0000000000350ef0
-    DR0: 0000000000000000 DR1: 0000000000000000 DR2: 0000000041e6824e
-    DR3: 0000000000000000 DR6: 00000000ffff0ff0 DR7: 0000000000000400
-    Call Trace:
-     <TASK>
-     kvm_gpc_refresh+0xe1/0x110 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:382
-     kvm_xen_set_evtchn+0x163/0x230 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2014
-     kvm_xen_hvm_evtchn_send+0x120/0x1e0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2105
-     kvm_arch_vm_ioctl+0xfa9/0x1a10 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/x86.c:4681
-     kvm_vm_ioctl+0x890/0xcd0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/kvm_main.c:5495
-     vfs_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:52 [inline]
-     __do_sys_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:598 [inline]
-     __se_sys_ioctl+0xfc/0x170 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:584
-     do_syscall_x64 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:61 [inline]
-     do_syscall_64+0x171/0x540 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:89
-     entry_SYSCALL_64_after_hwframe+0x77/0x7f
-    RIP: 0033:0x7f20b37c198d
-    Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 e8 ff ff ff f7 d8 64 89 01 48
-    RSP: 002b:00007f20b467aff8 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
-    RAX: ffffffffffffffda RBX: 00007f20b3a55fa0 RCX: 00007f20b37c198d
-    RDX: 0000200000000300 RSI: 00000000400caed0 R
-  results-futex2-shard2: corpus=8195 coverage=73460 exec total=242877
-### run 46550379178
-  CRASH crashes/1fbe6bf41c0e60d851fa8de9de6a084e419a5357/
-    WARNING in xfrm_output_resume
-    ------------[ cut here ]------------
-    !rcu_read_lock_held()
-    WARNING: ./include/net/dst.h:326 at skb_dst_force home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/net/dst.h:326 [inline], CPU#1: sshd-session/9463
-    WARNING: ./include/net/dst.h:326 at xfrm_output_one home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:549 [inline], CPU#1: sshd-session/9463
-    WARNING: ./include/net/dst.h:326 at xfrm_output_resume+0x4071/0x6390 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:597, CPU#1: sshd-session/9463
-    Modules linked in:
-    CPU: 1 UID: 0 PID: 9463 Comm: sshd-session Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
-    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
-    RIP: 0010:skb_dst_force home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/net/dst.h:326 [inline]
-    RIP: 0010:xfrm_output_one home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:549 [inline]
-    RIP: 0010:xfrm_output_resume+0x4071/0x6390 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:597
-    Code: be b5 01 00 00 48 c7 c2 40 00 56 8d e8 f8 71 09 f7 e9 97 fc ff ff e8 0e b2 2d f7 90 0f 0b 90 e9 14 eb ff ff e8 00 b2 2d f7 90 <0f> 0b 90 e9 a8 e0 ff ff 48 89 df e8 af 7f 59 fa 84 c0 4c 8b 7c 24
-    RSP: 0000:ff1100002a72f7e0 EFLAGS: 00010246
-    RAX: ffffffff8a9a3e10 RBX: 0000000000000000 RCX: ff110000280ea580
-    RDX: 0000000000000100 RSI: 0000000000000100 RDI: 0000000000000000
-    RBP: ff1100002a72fa70 R08: 0000000000000100 R09: 1ffffffff2382257
-    R10: dffffc0000000000 R11: fffffbfff2382258 R12: dffffc0000000000
-    R13: ff1100001f3008c8 R14: ff110000343f5b00 R15: 1fe2200003e60119
-    FS:  00007f701b7e18c0(0000) GS:ff1100010c68e000(0000) knlGS:0000000000000000
-    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 0000555558ed8ac8 CR3: 000000007283b000 CR4: 0000000000353ef0
-    Call Trace:
-     <TASK>
-     iptfs_output_queued home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_iptfs.c:2325 [inline]
-     iptfs_delay_timer+0x371a/0x4200 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_iptfs.c:2362
-     __run_hrtimer home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2079 [inline]
-     __hrtimer_run_queues+0x3c0/0xa20 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2136
-     hrtimer_run_softirq+0x1e3/0x2e0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2153
-     handle_softirqs+0x26a/0x8d0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:669
-     __do_softirq home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:703 [inline]
-     invoke_softirq home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:542 [inline]
-     __irq_exit_rcu+0xc6/0x220 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:786
-     irq_exit_rcu+0x9/0x30 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:809
-     instr_sysvec_apic_timer_interrupt home/runner/work/kernelctf-lab/
-  CRASH crashes/c2f9fc7e5ae6be726fc42c702488f93feb4de89a/
-    WARNING in __kvm_gpc_refresh
-    ------------[ cut here ]------------
-    kvm_is_error_gpa(gpa) == kvm_is_error_hva(uhva)
-    WARNING: arch/x86/kvm/../../../virt/kvm/pfncache.c:267 at __kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267, CPU#0: syz.0.9482/115855
-    Modules linked in:
-    CPU: 0 UID: 0 PID: 115855 Comm: syz.0.9482 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
-    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
-    RIP: 0010:__kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267
-    Code: c6 05 56 0d 69 10 01 48 c7 c7 7d 89 72 8e be 49 04 00 00 48 c7 c2 40 41 22 8c e8 59 7a 62 00 e9 4a ee ff ff e8 6f ba 86 00 90 <0f> 0b 90 bb ea ff ff ff 49 bf 00 00 00 00 00 fc ff df e9 04 f6 ff
-    RSP: 0018:ff11000063d6f200 EFLAGS: 00010287
-    RAX: ffffffff814135a1 RBX: ff11000000000000 RCX: 0000000000080000
-    RDX: ffa000000d954000 RSI: 000000000000037d RDI: 000000000000037e
-    RBP: ff11000063d6f388 R08: ffffffff91c112bf R09: 1ffffffff2382257
-    R10: dffffc0000000000 R11: fffffbfff2382258 R12: 1fe220000c7ade54
-    R13: ff11000025789b78 R14: ff11000000000000 R15: ffffffffffffff01
-    FS:  00007f04dd7af6c0(0000) GS:ff1100010c58e000(0000) knlGS:0000000000000000
-    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 00007f04dd7aefe8 CR3: 0000000074e31000 CR4: 0000000000353ef0
-    Call Trace:
-     <TASK>
-     kvm_gpc_refresh+0xe1/0x110 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:382
-     kvm_xen_set_evtchn+0x163/0x230 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2014
-     kvm_xen_hvm_evtchn_send+0x120/0x1e0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2105
-     kvm_arch_vm_ioctl+0xfa9/0x1a10 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/x86.c:4681
-     kvm_vm_ioctl+0x890/0xcd0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/kvm_main.c:5495
-     vfs_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:52 [inline]
-     __do_sys_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:598 [inline]
-     __se_sys_ioctl+0xfc/0x170 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:584
-     do_syscall_x64 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:61 [inline]
-     do_syscall_64+0x171/0x540 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:89
-     entry_SYSCALL_64_after_hwframe+0x77/0x7f
-    RIP: 0033:0x7f04dc9c198d
-    Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 e8 ff ff ff f7 d8 64 89 01 48
-    RSP: 002b:00007f04dd7aeff8 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
-    RAX: ffffffffffffffda RBX: 00007f04dcc55fa0 RCX: 00007f04dc9c198d
-    RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
-    RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
-    R10: 0000000000000000 R11: 0000000000000246 R12
-  results-futex2-shard3: corpus=6150 coverage=68817 exec total=199015
-### run 46550390406
+  results-futex2-shard1: corpus=8455 coverage=74560 exec total=180615
+### run 46672001432
+### run 46672014240
+### run 46672027595
   CRASH crashes/1fbe6bf41c0e60d851fa8de9de6a084e419a5357/
     WARNING in xfrm_output_resume
     ------------[ cut here ]------------
@@ -446,6 +347,41 @@
      kthread+0x38b/0x480 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/kthread.c:436
      ret_from_fork+0x514/0xb70 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kernel/process.c:158
      ret_from_fork_asm+0x1a/0x30 home/runner/work/k
+  CRASH crashes/b374624f5a343655153337ff53e38702f1bca05e/
+    WARNING: locking bug in kvm_xen_set_evtchn_fast
+    =============================
+    [ BUG: Invalid wait context ]
+    7.4.0-rc5-gfe6ff8d5d675 #1 Not tainted
+    -----------------------------
+    syz.4.4144/38309 is trying to lock:
+    ffff888050325bc8 (&gpc->lock){....}-{3:3}, at: kvm_xen_set_evtchn_fast+0x1f7/0x8c0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:1872
+    other info that might help us debug this:
+    context-{2:2}
+    locks held by syz.4.4144/38309: 2, on CPU#1:
+     #0: ffff888022d4a270 (&lockref->lock){+.+.}-{3:3}, at: spin_lock home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/linux/spinlock.h:347 [inline]
+     #0: ffff888022d4a270 (&lockref->lock){+.+.}-{3:3}, at: dentry_kill+0x343/0x9b0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/dcache.c:868
+     #1: ffff888050326118 (&kvm->srcu){.?.?}-{0:0}, at: srcu_lock_acquire home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/linux/srcu.h:249 [inline]
+     #1: ffff888050326118 (&kvm->srcu){.?.?}-{0:0}, at: srcu_read_lock home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/linux/srcu.h:365 [inline]
+     #1: ffff888050326118 (&kvm->srcu){.?.?}-{0:0}, at: kvm_xen_set_evtchn_fast+0x1c3/0x8c0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:1870
+    stack backtrace:
+    CPU: 1 UID: 0 PID: 38309 Comm: syz.4.4144 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
+    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
+    Call Trace:
+     <IRQ>
+     dump_stack_lvl+0xe8/0x150 home/runner/work/kernelctf-lab/kernelctf-lab/linux/lib/dump_stack.c:120
+     print_lock_invalid_wait_context home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/lockdep.c:4874 [inline]
+     check_wait_context home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/lockdep.c:4946 [inline]
+     __lock_acquire+0xf6f/0x2db0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/lockdep.c:5238
+     lock_acquire+0x115/0x350 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/lockdep.c:5942
+     __raw_read_lock_irqsave home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/linux/rwlock_api_smp.h:174 [inline]
+     _raw_read_lock_irqsave+0x48/0x60 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/spinlock.c:271
+     kvm_xen_set_evtchn_fast+0x1f7/0x8c0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:1872
+     xen_timer_callback+0x109/0x220 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:139
+     __run_hrtimer home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2079 [inline]
+     __hrtimer_run_queues+0x375/0xa20 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2136
+     hrtimer_interrupt+0x4fd/0xb20 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2255
+     local_apic_timer_interrupt home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kernel/apic/apic.c:1051 [inline]
+     __sysvec_apic_timer_interrupt+0x102/0x430 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kernel/apic/apic.c
   CRASH crashes/c2f9fc7e5ae6be726fc42c702488f93feb4de89a/
     WARNING in __kvm_gpc_refresh
     ------------[ cut here ]------------
@@ -486,8 +422,8 @@
     RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
     RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
     R10: 0000000000000000 R11: 0000000
-  results-futex2-shard4: corpus=6538 coverage=67941 exec total=201059
-### run 46550400871
+  results-futex2-shard4: corpus=8259 coverage=76525 exec total=182961
+### run 46672039889
   CRASH crashes/1fbe6bf41c0e60d851fa8de9de6a084e419a5357/
     WARNING in xfrm_output_resume
     ------------[ cut here ]------------
@@ -563,163 +499,91 @@
     RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
     RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
     R10: 0000000000000000 R11: 0000000000000246 R12: 
-  results-futex2-shard5: corpus=3603 coverage=53954 exec total=109563
-### run 46550411078
+  CRASH crashes/cebf8ef5427641150976099d1d27debb7d0e368b/
+    WARNING in drm_crtc_wait_one_vblank
+    ------------[ cut here ]------------
+    bochs-drm 0000:00:02.0: [drm] vblank wait timed out on crtc 0
+    WARNING: drivers/gpu/drm/drm_vblank.c:1329 at drm_crtc_wait_one_vblank+0x3d0/0x590 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/gpu/drm/drm_vblank.c:1329, CPU#1: kworker/1:4/5005
+    Modules linked in:
+    CPU: 1 UID: 0 PID: 5005 Comm: kworker/1:4 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
+    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
+    Workqueue: events drm_fb_helper_damage_work
+    RIP: 0010:drm_crtc_wait_one_vblank+0x537/0x590 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/gpu/drm/drm_vblank.c:1329
+    Code: e8 03 48 b9 00 00 00 00 00 fc ff df 80 3c 08 00 74 08 4c 89 ef e8 19 c8 90 fc 4d 8b 7d 00 48 89 df 4c 89 e6 4c 89 fa 44 89 f1 <67> 48 0f b9 3a 48 8b 3c 24 44 89 f6 e8 a8 f5 ff ff b8 92 ff ff ff
+    RSP: 0018:ffff88803369f7c0 EFLAGS: 00010246
+    RAX: 1ffff110041d501a RBX: ffffffff91ccb710 RCX: 0000000000000000
+    RDX: ffff888021acf560 RSI: ffffffff8cb91f40 RDI: ffffffff91ccb710
+    RBP: ffff88803369f8a8 R08: ffffffff91c112bf R09: 1ffffffff2382257
+    R10: dffffc0000000000 R11: fffffbfff2382258 R12: ffffffff8cb91f40
+    R13: ffff888020ea80d0 R14: 0000000000000000 R15: ffff888021acf560
+    FS:  0000000000000000(0000) GS:ffff88810c88e000(0000) knlGS:0000000000000000
+    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
+    CR2: 00007febd2a234a8 CR3: 000000002b3ea000 CR4: 0000000000350ef0
+    Call Trace:
+     <TASK>
+     drm_client_modeset_wait_for_vblank+0xc5/0xf0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/gpu/drm/drm_client_modeset.c:1331
+     drm_fb_helper_fb_dirty home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/gpu/drm/clients/drm_fbdev_helper.c:298 [inline]
+     drm_fb_helper_damage_work+0x6b1/0xf70 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/gpu/drm/clients/drm_fbdev_helper.c:336
+     process_one_work home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/workqueue.c:3497 [inline]
+     process_scheduled_works+0xcb9/0x1920 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/workqueue.c:3580
+     worker_thread+0x8a2/0xda0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/workqueue.c:3661
+     kthread+0x38b/0x480 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/kthread.c:436
+     ret_from_fork+0x514/0xb70 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kernel/process.c:158
+     ret_from_fork_asm+0x1a/0x30 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/entry_64.S:245
+     </TASK>
+    ----------------
+    Code disassembly (best guess):
+       0:	e8 03 48 b9 00       	call   0xb94808
+       5:	00 00                	add    %al,(%rax)
+       7:	00 00                	add    %al,(%rax)
+       9:	fc                   	cld
+       a:	ff                   	lcall  (bad)
+       b:	df 80 3c 08 00 74    	filds  0x7400083c(%rax)
+      11:	08 4c 89 ef          	or     %cl,-0x11(%rcx,%rcx,4)
+      15:	e8 19 c8 90 fc       	call   0xfc90c833
+      1a:	4d 8b 7d 00          	mov    0x0(%r13),%r15
+      1e:	48 89 df    
+  results-futex2-shard5: corpus=4373 coverage=57324 exec total=109852
+### run 46672055254
+### run 46672071321
+### run 46672083240
   CRASH crashes/1fbe6bf41c0e60d851fa8de9de6a084e419a5357/
     WARNING in xfrm_output_resume
     ------------[ cut here ]------------
     !rcu_read_lock_held()
-    WARNING: ./include/net/dst.h:326 at skb_dst_force home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/net/dst.h:326 [inline], CPU#0: ksoftirqd/0/16
-    WARNING: ./include/net/dst.h:326 at xfrm_output_one home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:549 [inline], CPU#0: ksoftirqd/0/16
-    WARNING: ./include/net/dst.h:326 at xfrm_output_resume+0x4071/0x6390 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:597, CPU#0: ksoftirqd/0/16
+    WARNING: ./include/net/dst.h:326 at skb_dst_force home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/net/dst.h:326 [inline], CPU#1: syz.0.17314/100014
+    WARNING: ./include/net/dst.h:326 at xfrm_output_one home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:549 [inline], CPU#1: syz.0.17314/100014
+    WARNING: ./include/net/dst.h:326 at xfrm_output_resume+0x4071/0x6390 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:597, CPU#1: syz.0.17314/100014
     Modules linked in:
-    CPU: 0 UID: 0 PID: 16 Comm: ksoftirqd/0 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
+    CPU: 1 UID: 0 PID: 100014 Comm: syz.0.17314 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
     Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
     RIP: 0010:skb_dst_force home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/net/dst.h:326 [inline]
     RIP: 0010:xfrm_output_one home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:549 [inline]
     RIP: 0010:xfrm_output_resume+0x4071/0x6390 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:597
     Code: be b5 01 00 00 48 c7 c2 40 00 56 8d e8 f8 71 09 f7 e9 97 fc ff ff e8 0e b2 2d f7 90 0f 0b 90 e9 14 eb ff ff e8 00 b2 2d f7 90 <0f> 0b 90 e9 a8 e0 ff ff 48 89 df e8 af 7f 59 fa 84 c0 4c 8b 7c 24
-    RSP: 0018:ffff88801eaf7640 EFLAGS: 00010246
-    RAX: ffffffff8a9a3e10 RBX: 0000000000000000 RCX: ffff88801eab8000
-    RDX: 8000000000000100 RSI: 0000000000000100 RDI: 0000000000000000
-    RBP: ffff88801eaf78d0 R08: 0000000000000100 R09: 1ffffffff2382257
+    RSP: 0018:ffff8880a17088a0 EFLAGS: 00010246
+    RAX: ffffffff8a9a3e10 RBX: 0000000000000000 RCX: ffff888028011f40
+    RDX: 0000000000000100 RSI: 0000000000000100 RDI: 0000000000000000
+    RBP: ffff8880a1708b30 R08: 0000000000000100 R09: 1ffffffff2382257
     R10: dffffc0000000000 R11: fffffbfff2382258 R12: dffffc0000000000
-    R13: ffff88807417ba48 R14: ffff888025762780 R15: 1ffff1100e82f749
-    FS:  0000000000000000(0000) GS:ffff88810c78e000(0000) knlGS:0000000000000000
+    R13: ffff88801f34e8c8 R14: ffff88805debf800 R15: 1ffff11003e69d19
+    FS:  00007fdda2df66c0(0000) GS:ffff88810c88e000(0000) knlGS:0000000000000000
     CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 00007fd7d7628938 CR3: 0000000076567000 CR4: 0000000000350ef0
+    CR2: 000000110c39cf5d CR3: 000000005f12a000 CR4: 0000000000350ef0
     DR0: 0000000000000001 DR1: 0000000000000000 DR2: 0000000000000000
     DR3: 0000000000000000 DR6: 00000000ffff0ff0 DR7: 0000000000000400
     Call Trace:
-     <TASK>
+     <IRQ>
      iptfs_output_queued home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_iptfs.c:2325 [inline]
      iptfs_delay_timer+0x371a/0x4200 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_iptfs.c:2362
      __run_hrtimer home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2079 [inline]
      __hrtimer_run_queues+0x3c0/0xa20 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2136
      hrtimer_run_softirq+0x1e3/0x2e0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2153
      handle_softirqs+0x26a/0x8d0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:669
-     run_ksoftirqd+0x36/0x60 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:1133
-     smpboot_thread_fn+0x5f4/0xb20 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/smpboot.c:162
-     kthread+0x38b/0x480 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/kthread.c:436
-     ret_from_fork+0x514/0xb70 home/runner
-  CRASH crashes/c2f9fc7e5ae6be726fc42c702488f93feb4de89a/
-    WARNING in __kvm_gpc_refresh
-    ------------[ cut here ]------------
-    kvm_is_error_gpa(gpa) == kvm_is_error_hva(uhva)
-    WARNING: arch/x86/kvm/../../../virt/kvm/pfncache.c:267 at __kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267, CPU#1: syz.0.7485/76140
-    Modules linked in:
-    CPU: 1 UID: 0 PID: 76140 Comm: syz.0.7485 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
-    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
-    RIP: 0010:__kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267
-    Code: c6 05 56 0d 69 10 01 48 c7 c7 7d 89 72 8e be 49 04 00 00 48 c7 c2 40 41 22 8c e8 59 7a 62 00 e9 4a ee ff ff e8 6f ba 86 00 90 <0f> 0b 90 bb ea ff ff ff 49 bf 00 00 00 00 00 fc ff df e9 04 f6 ff
-    RSP: 0018:ffff888078ed7200 EFLAGS: 00010287
-    RAX: ffffffff814135a1 RBX: ffff888000000000 RCX: 0000000000080000
-    RDX: ffffc900185ca000 RSI: 000000000000037d RDI: 000000000000037e
-    RBP: ffff888078ed7388 R08: ffffffff91c112bf R09: 1ffffffff2382257
-    R10: dffffc0000000000 R11: fffffbfff2382258 R12: 1ffff1100f1dae54
-    R13: ffff88805d499b78 R14: ffff888000000000 R15: ffffffffffffff01
-    FS:  00007ff9debbf6c0(0000) GS:ffff88810c88e000(0000) knlGS:0000000000000000
-    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 0000200000c00010 CR3: 0000000074f9f000 CR4: 0000000000350ef0
-    Call Trace:
-     <TASK>
-     kvm_gpc_refresh+0xe1/0x110 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:382
-     kvm_xen_set_evtchn+0x163/0x230 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2014
-     kvm_xen_hvm_evtchn_send+0x120/0x1e0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2105
-     kvm_arch_vm_ioctl+0xfa9/0x1a10 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/x86.c:4681
-     kvm_vm_ioctl+0x890/0xcd0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/kvm_main.c:5495
-     vfs_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:52 [inline]
-     __do_sys_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:598 [inline]
-     __se_sys_ioctl+0xfc/0x170 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:584
-     do_syscall_x64 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:61 [inline]
-     do_syscall_64+0x171/0x540 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:89
-     entry_SYSCALL_64_after_hwframe+0x77/0x7f
-    RIP: 0033:0x7ff9dddc198d
-    Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 e8 ff ff ff f7 d8 64 89 01 48
-    RSP: 002b:00007ff9debbeff8 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
-    RAX: ffffffffffffffda RBX: 00007ff9de055fa0 RCX: 00007ff9dddc198d
-    RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
-    RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
-    R10: 0000000000000000 R11: 0000000000000246 R12: 
-  results-futex2-shard6: corpus=5718 coverage=65866 exec total=170059
-### run 46550424264
-  CRASH crashes/1fbe6bf41c0e60d851fa8de9de6a084e419a5357/
-    WARNING in xfrm_output_resume
-    ------------[ cut here ]------------
-    !rcu_read_lock_held()
-    WARNING: ./include/net/dst.h:326 at skb_dst_force home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/net/dst.h:326 [inline], CPU#1: ksoftirqd/1/24
-    WARNING: ./include/net/dst.h:326 at xfrm_output_one home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:549 [inline], CPU#1: ksoftirqd/1/24
-    WARNING: ./include/net/dst.h:326 at xfrm_output_resume+0x4071/0x6390 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:597, CPU#1: ksoftirqd/1/24
-    Modules linked in:
-    CPU: 1 UID: 0 PID: 24 Comm: ksoftirqd/1 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
-    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
-    RIP: 0010:skb_dst_force home/runner/work/kernelctf-lab/kernelctf-lab/linux/include/net/dst.h:326 [inline]
-    RIP: 0010:xfrm_output_one home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:549 [inline]
-    RIP: 0010:xfrm_output_resume+0x4071/0x6390 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_output.c:597
-    Code: be b5 01 00 00 48 c7 c2 40 00 56 8d e8 f8 71 09 f7 e9 97 fc ff ff e8 0e b2 2d f7 90 0f 0b 90 e9 14 eb ff ff e8 00 b2 2d f7 90 <0f> 0b 90 e9 a8 e0 ff ff 48 89 df e8 af 7f 59 fa 84 c0 4c 8b 7c 24
-    RSP: 0018:ffff88801f2d7640 EFLAGS: 00010246
-    RAX: ffffffff8a9a3e10 RBX: 0000000000000000 RCX: ffff88801f2cddc0
-    RDX: 8000000000000100 RSI: 0000000000000100 RDI: 0000000000000000
-    RBP: ffff88801f2d78d0 R08: 0000000000000100 R09: 1ffffffff2382257
-    R10: dffffc0000000000 R11: fffffbfff2382258 R12: dffffc0000000000
-    R13: ffff888059c6f7c8 R14: ffff888024f8b380 R15: 1ffff1100b38def9
-    FS:  0000000000000000(0000) GS:ffff88810c88e000(0000) knlGS:0000000000000000
-    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 00007f7f5a180300 CR3: 00000000738f3000 CR4: 0000000000350ef0
-    Call Trace:
-     <TASK>
-     iptfs_output_queued home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_iptfs.c:2325 [inline]
-     iptfs_delay_timer+0x371a/0x4200 home/runner/work/kernelctf-lab/kernelctf-lab/linux/net/xfrm/xfrm_iptfs.c:2362
-     __run_hrtimer home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2079 [inline]
-     __hrtimer_run_queues+0x3c0/0xa20 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2136
-     hrtimer_run_softirq+0x1e3/0x2e0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/time/hrtimer.c:2153
-     handle_softirqs+0x26a/0x8d0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:669
-     run_ksoftirqd+0x36/0x60 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:1133
-     smpboot_thread_fn+0x5f4/0xb20 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/smpboot.c:162
-     kthread+0x38b/0x480 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/kthread.c:436
-     ret_from_fork+0x514/0xb70 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kernel/process.c:158
-     ret_from_fork_asm+0x1a/0x30 home/runner/work/kernelctf-lab/ke
-  CRASH crashes/c2f9fc7e5ae6be726fc42c702488f93feb4de89a/
-    WARNING in __kvm_gpc_refresh
-    ------------[ cut here ]------------
-    kvm_is_error_gpa(gpa) == kvm_is_error_hva(uhva)
-    WARNING: arch/x86/kvm/../../../virt/kvm/pfncache.c:267 at __kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267, CPU#1: syz.1.7620/68329
-    Modules linked in:
-    CPU: 1 UID: 0 PID: 68329 Comm: syz.1.7620 Not tainted 7.4.0-rc5-gfe6ff8d5d675 #1 PREEMPT(full) 
-    Hardware name: QEMU Ubuntu 26.04 PC (i440FX + PIIX, 1996), BIOS 1.17.0-debian-1.17.0-1ubuntu1 04/01/2014
-    RIP: 0010:__kvm_gpc_refresh+0x1542/0x1740 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:267
-    Code: c6 05 56 0d 69 10 01 48 c7 c7 7d 89 72 8e be 49 04 00 00 48 c7 c2 40 41 22 8c e8 59 7a 62 00 e9 4a ee ff ff e8 6f ba 86 00 90 <0f> 0b 90 bb ea ff ff ff 49 bf 00 00 00 00 00 fc ff df e9 04 f6 ff
-    RSP: 0018:ff11000070867200 EFLAGS: 00010287
-    RAX: ffffffff814135a1 RBX: ff11000000000000 RCX: 0000000000080000
-    RDX: ffa0000016988000 RSI: 000000000000037d RDI: 000000000000037e
-    RBP: ff11000070867388 R08: ffffffff91c112bf R09: 1ffffffff2382257
-    R10: dffffc0000000000 R11: fffffbfff2382258 R12: 1fe220000e10ce54
-    R13: ff11000073d71b78 R14: ff11000000000000 R15: ffffffffffffff01
-    FS:  00007f91447486c0(0000) GS:ff1100010c68e000(0000) knlGS:0000000000000000
-    CS:  0010 DS: 0000 ES: 0000 CR0: 0000000080050033
-    CR2: 000000110c2bf68a CR3: 0000000025154000 CR4: 0000000000353ef0
-    Call Trace:
-     <TASK>
-     kvm_gpc_refresh+0xe1/0x110 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/pfncache.c:382
-     kvm_xen_set_evtchn+0x163/0x230 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2014
-     kvm_xen_hvm_evtchn_send+0x120/0x1e0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/xen.c:2105
-     kvm_arch_vm_ioctl+0xfa9/0x1a10 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/kvm/x86.c:4681
-     kvm_vm_ioctl+0x890/0xcd0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/virt/kvm/kvm_main.c:5495
-     vfs_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:52 [inline]
-     __do_sys_ioctl home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:598 [inline]
-     __se_sys_ioctl+0xfc/0x170 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/ioctl.c:584
-     do_syscall_x64 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:61 [inline]
-     do_syscall_64+0x171/0x540 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:89
-     entry_SYSCALL_64_after_hwframe+0x77/0x7f
-    RIP: 0033:0x7f91437c198d
-    Code: ff c3 66 2e 0f 1f 84 00 00 00 00 00 90 f3 0f 1e fa 48 89 f8 48 89 f7 48 89 d6 48 89 ca 4d 89 c2 4d 89 c8 4c 8b 4c 24 08 0f 05 <48> 3d 01 f0 ff ff 73 01 c3 48 c7 c1 e8 ff ff ff f7 d8 64 89 01 48
-    RSP: 002b:00007f9144747ff8 EFLAGS: 00000246 ORIG_RAX: 0000000000000010
-    RAX: ffffffffffffffda RBX: 00007f9143a55fa0 RCX: 00007f91437c198d
-    RDX: 0000200000000580 RSI: 00000000400caed0 RDI: 0000000000000004
-    RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
-    R10: 0000000000000000 R11: 0000000000000246 R12: 
-  results-futex2-shard7: corpus=7286 coverage=70999 exec total=259753
-### run 46550436598
+     __do_softirq home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:703 [inline]
+     invoke_softirq home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:542 [inline]
+     __irq_exit_rcu+0xc6/0x220 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/softirq.c:786
+     irq_exit_rcu+0x9/0x30 hom
   CRASH crashes/ba5a3f0ea0105f73f7c9d3e72a0433f43bc9f173/
     WARNING in udmabuf_create
     ------------[ cut here ]------------
@@ -800,8 +664,8 @@
     RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
     RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
     R10: 0000000000000000 R11: 0000000000000246 R
-  results-futex2-shard8: corpus=6400 coverage=68264 exec total=166443
-### run 46550449389
+  results-futex2-shard8: corpus=7290 coverage=73213 exec total=152838
+### run 46672096810
   CRASH crashes/c2f9fc7e5ae6be726fc42c702488f93feb4de89a/
     WARNING in __kvm_gpc_refresh
     ------------[ cut here ]------------
@@ -841,8 +705,58 @@
     RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
     RBP: 0000000000000000 R08: 0000000000000000 R09: 0000000000000000
     R10: 0000000000000000 R11: 0000000000000246 R12: 
-  results-futex2-shard9: corpus=5813 coverage=65413 exec total=176369
-### run 46550460278
+  CRASH crashes/e4cc99caedeac159a51e685ad58bb00289968f11/
+    SYZFAIL: posix_spawnp failed
+    SYZFAIL: posix_spawnp failed
+     (errno 2: No such file or directory)
+    
+    <<<<<<<<<<<<<<< tail report >>>>>>>>>>>>>>>
+    
+
+  results-futex2-shard9: corpus=7473 coverage=72520 exec total=178512
+### run 46672112930
+  CRASH crashes/29608b871f39bc8d318a6f79fdcf888b03c7d2e3/
+    possible deadlock in blk_request_module
+    md: async del_gendisk mode will be removed in future, please upgrade to mdadm-4.5+
+    block device autoloading is deprecated and will be removed.
+    ======================================================
+    WARNING: possible circular locking dependency detected
+    7.4.0-rc5-gfe6ff8d5d675 #1 Not tainted
+    ------------------------------------------------------
+    syz.9.6802/100673 is trying to acquire lock:
+    ffffffff90970120 (major_names_lock){+.+.}-{4:4}, at: blk_probe_dev home/runner/work/kernelctf-lab/kernelctf-lab/linux/block/genhd.c:885 [inline]
+    ffffffff90970120 (major_names_lock){+.+.}-{4:4}, at: blk_request_module+0x35/0x2a0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/block/genhd.c:901
+    
+    but task is already holding lock:
+    ffff88801f334358 (&mddev->reconfig_mutex){+.+.}-{4:4}, at: mddev_lock home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/md/md.h:713 [inline]
+    ffff88801f334358 (&mddev->reconfig_mutex){+.+.}-{4:4}, at: mddev_suspend_and_lock+0x48/0xf0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/md/md.h:1026
+    
+    which lock already depends on the new lock.
+    
+    
+    the existing dependency chain (in reverse order) is:
+    
+    -> #2 (&mddev->reconfig_mutex){+.+.}-{4:4}:
+           __mutex_lock_common home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/mutex.c:646 [inline]
+           __mutex_lock+0x19e/0x1680 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/mutex.c:821
+           mddev_lock_nointr home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/md/md.h:734 [inline]
+           md_alloc+0x823/0xdd0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/md/md.c:6413
+           md_alloc_and_put+0x1a/0x1f0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/md/md.c:6452
+           add_named_array+0x23f/0x350
+           param_attr_store+0x201/0x2f0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/params.c:591
+           module_attr_store+0x65/0x90 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/params.c:906
+           kernfs_fop_write_iter+0x3af/0x540 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/kernfs/file.c:345
+           new_sync_write home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/read_write.c:575 [inline]
+           vfs_write+0x61d/0xb90 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/read_write.c:667
+           ksys_write+0x150/0x270 home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/read_write.c:719
+           do_syscall_x64 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:61 [inline]
+           do_syscall_64+0x171/0x540 home/runner/work/kernelctf-lab/kernelctf-lab/linux/arch/x86/entry/syscall_64.c:89
+           entry_SYSCALL_64_after_hwframe+0x77/0x7f
+    
+    -> #1 (disks_mutex){+.+.}-{4:4}:
+           __mutex_lock_common home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/mutex.c:646 [inline]
+           __mutex_lock+0x19e/0x1680 home/runner/work/kernelctf-lab/kernelctf-lab/linux/kernel/locking/mutex.c:821
+           md_alloc+0x40/0xdd0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/dri
   CRASH crashes/b31583a2a0c25b3b81416cba0caef17265b25ff8/
     KASAN: use-after-free Read in copy_folio_from_iter_atomic
     ==================================================================
@@ -878,8 +792,8 @@
      loop_handle_cmd home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/block/loop.c:1847 [inline]
      loop_process_work+0x61f/0x11b0 home/runner/work/kernelctf-lab/kernelctf-lab/linux/drivers/block/loop.c:1882
      process_one_work home
-  results-futex2-shard10: corpus=2125 coverage=69198 exec total=93580
-### run 46550478574
+  results-futex2-shard10: corpus=2351 coverage=69009 exec total=62755
+### run 46672126526
   CRASH crashes/c2f9fc7e5ae6be726fc42c702488f93feb4de89a/
     WARNING in __kvm_gpc_refresh
     loop0: detected capacity change 
@@ -920,8 +834,8 @@
     RAX: ffffffffffffffda RBX: 00007f5057655fa0 RCX: 00007f50573c198d
     RDX: 0000200000000300 RSI: 00000000400caed0 RDI: 0000000000000004
     RBP: 0000000000000000 R08: 00000
-  results-futex2-shard11: corpus=2317 coverage=69439 exec total=103862
-### run 46550504887
+  results-futex2-shard11: corpus=2672 coverage=71361 exec total=92837
+### run 46672139250
   CRASH crashes/29608b871f39bc8d318a6f79fdcf888b03c7d2e3/
     possible deadlock in blk_request_module
     loop8: detected capacity change from 0 to 49152
@@ -962,4 +876,4 @@
            __do_sys_openat home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/open.c:1465 [inline]
            __se_sys_openat home/runner/work/kernelctf-lab/kernelctf-lab/linux/fs/open.c:1460 [inline]
            __x64_sys_openat+0x138/0x170 home/runner/work/kernel
-  results-futex2-shard13: corpus=1384 coverage=64555 exec total=68526
+  results-futex2-shard13: corpus=1548 coverage=65479 exec total=65729
