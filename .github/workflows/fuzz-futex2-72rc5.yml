@@ -4,10 +4,10 @@ on:
     inputs:
       kernel_run_id:
         required: true
-        default: '45553135462'
+        default: '46414294451'
       artifact_name:
         required: true
-        default: 'kernel-72rc5-kasan'
+        default: 'kernel-binder-kasan'
       sandbox:
         required: true
         default: 'setuid'
