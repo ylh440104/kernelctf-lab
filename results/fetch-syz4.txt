@@ -1,0 +1,17 @@
+##### hci_conn_timeout
+-- open
+>WARNING in hci_conn_timeout (2)<
+-- fixed
+>WARNING in hci_conn_timeout<
+##### kvm_xen_set_evtchn_fast
+-- open
+>BUG: sleeping function called from invalid context in kvm_xen_set_evtchn_fast (2)<
+>WARNING: locking bug in kvm_xen_set_evtchn_fast<
+-- fixed
+##### drm_crtc_wait_one_vblank
+-- open
+>WARNING in drm_crtc_wait_one_vblank<
+-- fixed
+##### SYZFAIL posix_spawnp
+-- open
+-- fixed
