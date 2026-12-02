@@ -100,7 +100,7 @@ jobs:
           head -5 work/src/binder_ow_replace.prog
           P2C=$(find syzkaller/bin -type f -name syz-prog2c | head -1)
           echo "p2c=$P2C"
-          "$P2C" -arch amd64 work/src/binder_ow_replace.prog > work/src/probe.c
+          "$P2C" -arch amd64 -prog work/src/binder_ow_replace.prog > work/src/probe.c
           wc -l work/src/probe.c
           gcc -O1 -static -pthread -o work/bin/probe work/src/probe.c
           ls -lh work/bin/probe
