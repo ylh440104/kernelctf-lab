@@ -1,0 +1,128 @@
+name: rt-repro2
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        required: true
+        default: 'master'
+      cfg_x:
+        required: true
+        default: 'a8bb47198c4ead1'
+      patch_b64:
+        required: false
+        default: 'none'
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libc6-dev make git flex bison libssl-dev \
+            libelf-dev bc qemu-system-x86 qemu-utils e2fsprogs debootstrap dwarves
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: fetch linux
+        run: |
+          git init linux
+          cd linux
+          git remote add origin https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
+          git fetch --depth 1 origin "${{ github.event.inputs.ref }}" 2>&1 | tail -3
+          git checkout FETCH_HEAD
+          git log -1 --oneline
+      - name: apply candidate patch
+        if: ${{ github.event.inputs.patch_b64 != 'none' }}
+        run: |
+          echo "${{ github.event.inputs.patch_b64 }}" | base64 -d > /tmp/cand.patch
+          patch -p1 -d linux --dry-run < /tmp/cand.patch && patch -p1 -d linux < /tmp/cand.patch
+          echo APPLIED
+      - name: config from syzbot
+        run: |
+          cd linux
+          for t in 1 2 3 4 5; do
+            curl -sL --max-time 60 "https://syzkaller.appspot.com/text?tag=KernelConfig&x=${{ github.event.inputs.cfg_x }}" -o .config && \
+              [ "$(wc -c < .config)" -gt 10000 ] && break
+            sleep 4
+          done
+          echo "cfg size=$(wc -c < .config)"
+          make olddefconfig
+          echo '=== critical config ==='
+          for o in PREEMPT_RT DEBUG_ATOMIC_SLEEP KVM_INTEL KVM_XEN KVM CONFIGFS_FS DEBUG_SPINLOCK VIRTIO_BLK DEVTMPFS_MOUNT; do
+            grep -E "^CONFIG_$o=" .config || echo "CONFIG_$o MISSING"
+          done
+          grep -q '^CONFIG_PREEMPT_RT=y' .config || { echo NO_RT; exit 1; }
+          grep -q '^CONFIG_KVM_XEN=y' .config || { echo NO_KVM_XEN; exit 1; }
+      - name: build
+        run: |
+          cd linux
+          make -j$(nproc) bzImage 2>&1 | tail -25
+          ls -lh arch/x86/boot/bzImage
+      - name: rootfs
+        run: |
+          mkdir -p work/img
+          curl -sL --max-time 60 https://raw.githubusercontent.com/google/syzkaller/master/tools/create-image.sh -o /tmp/create-image.sh
+          chmod +x /tmp/create-image.sh
+          cd work/img
+          sudo env ADD_PACKAGE="util-linux,kmod,procps" bash /tmp/create-image.sh -d trixie 2>&1 | tail -3
+          sudo chown -R "$(id -u):$(id -g)" trixie.img
+          curl -sL --max-time 40 'https://syzkaller.appspot.com/text?tag=ReproC&x=127cf29e580000' -o /tmp/repro.c
+          gcc -O1 -static -o repro /tmp/repro.c
+          ls -lh repro
+          cat > init.sh <<'EOF'
+#!/bin/sh
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+exec > /dev/console 2>&1
+echo "=== RTREPRO START ==="
+uname -a
+ls -l /dev/kvm 2>&1
+grep -c vmx /proc/cpuinfo 2>/dev/null
+echo "--- run repro (30s cap) ---"
+timeout 30 /repro
+echo "repro_rc=$?"
+sleep 10
+echo "--- dmesg scan ---"
+dmesg | grep -cE "sleeping function called from invalid context"
+dmesg | grep -E "BUG: sleeping function called from invalid context" | tail -3
+dmesg | grep -A30 -E "BUG: sleeping function called from invalid context" | head -70
+echo "=== RTREPRO END ==="
+sync
+poweroff -f
+EOF
+          chmod 755 init.sh
+          sudo mkdir -p /tmp/mnt
+          sudo mount -o loop trixie.img /tmp/mnt
+          sudo cp repro /tmp/mnt/repro
+          sudo cp init.sh /tmp/mnt/init.sh
+          sudo chmod 755 /tmp/mnt/repro /tmp/mnt/init.sh
+          sudo umount /tmp/mnt
+      - name: boot and collect
+        run: |
+          set +e
+          K=$(find linux -name bzImage | head -1)
+          IMG="$GITHUB_WORKSPACE/work/img/trixie.img"
+          timeout 1200 qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 \
+            -kernel "$K" -drive "file=$IMG,format=raw,if=virtio" \
+            -append "root=/dev/vda rw console=ttyS0 ignore_loglevel init=/init.sh kvm-intel.nested=1" \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+            -nographic -no-reboot > serial.log 2>&1
+          echo "=== serial size: $(wc -c < serial.log) ==="
+          sed -n '/RTREPRO START/,/RTREPRO END/p' serial.log | head -140
+          echo "=== count ==="
+          grep -c 'sleeping function called from invalid context' serial.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rt-repro2-output
+          path: |
+            serial.log
+            work/img/repro
+            work/img/init.sh
+            /tmp/repro.c
