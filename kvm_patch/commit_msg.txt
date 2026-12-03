@@ -1,0 +1,20 @@
+KVM: x86/xen: defer timer event delivery on PREEMPT_RT
+
+xen_timer_callback() runs from an hrtimer, so it executes with interrupts
+disabled. It calls kvm_xen_set_evtchn_fast(), which acquires gpc->lock with
+read_lock_irqsave(). On PREEMPT_RT rwlock_t is a sleeping lock, and taking
+it in that context reports:
+
+  BUG: sleeping function called from invalid context at
+       kernel/locking/spinlock_rt.c:248
+  in_atomic(): 1, irqs_disabled(): 1
+  kvm_xen_set_evtchn_fast
+  xen_timer_callback
+
+The callback already handles -EWOULDBLOCK by recording the pending timer
+and raising KVM_REQ_UNBLOCK, and the delivery is then completed from
+vCPU context by kvm_xen_inject_timer_irqs(). On PREEMPT_RT, skip the
+fast path and let that deferred path run instead of taking a sleeping
+lock from hardirq context.
+
+Signed-off-by: Your Name <ylh440104@gmail.com>
