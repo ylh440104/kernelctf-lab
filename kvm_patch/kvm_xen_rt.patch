@@ -1,0 +1,47 @@
+From d84f5978875599e2363b43c3cfb334ddb1f8bb3d Mon Sep 17 00:00:00 2001
+From: ylh440104 <ylh440104@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 08:43:12 +0000
+Subject: [PATCH] KVM: x86/xen: defer timer event delivery on PREEMPT_RT
+
+xen_timer_callback() runs from an hrtimer, so it executes with interrupts
+disabled. It calls kvm_xen_set_evtchn_fast(), which acquires gpc->lock with
+read_lock_irqsave(). On PREEMPT_RT rwlock_t is a sleeping lock, and taking
+it in that context reports:
+
+  BUG: sleeping function called from invalid context at
+       kernel/locking/spinlock_rt.c:248
+  in_atomic(): 1, irqs_disabled(): 1
+  kvm_xen_set_evtchn_fast
+  xen_timer_callback
+
+The callback already handles -EWOULDBLOCK by recording the pending timer
+and raising KVM_REQ_UNBLOCK, and the delivery is then completed from
+vCPU context by kvm_xen_inject_timer_irqs(). On PREEMPT_RT, skip the
+fast path and let that deferred path run instead of taking a sleeping
+lock from hardirq context.
+
+Signed-off-by: Your Name <ylh440104@gmail.com>
+---
+ arch/x86/kvm/xen.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/arch/x86/kvm/xen.c b/arch/x86/kvm/xen.c
+index 6aa00f7..5440b96 100644
+--- a/arch/x86/kvm/xen.c
++++ b/arch/x86/kvm/xen.c
+@@ -136,7 +136,11 @@ static enum hrtimer_restart xen_timer_callback(struct hrtimer *timer)
+ 	e.port = vcpu->arch.xen.timer_virq;
+ 	e.priority = KVM_IRQ_ROUTING_XEN_EVTCHN_PRIO_2LEVEL;
+ 
+-	rc = kvm_xen_set_evtchn_fast(&e, vcpu->kvm);
++	if (IS_ENABLED(CONFIG_PREEMPT_RT) && !preemptible())
++		rc = -EWOULDBLOCK;
++	else
++		rc = kvm_xen_set_evtchn_fast(&e, vcpu->kvm);
++
+ 	if (rc != -EWOULDBLOCK) {
+ 		vcpu->arch.xen.timer_expires = 0;
+ 		return HRTIMER_NORESTART;
+-- 
+2.43.0
+
