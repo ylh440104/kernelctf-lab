@@ -1,0 +1,114 @@
+name: rt-repro
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        required: true
+        default: 'master'
+      patch_b64:
+        required: true
+        default: ''
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libc6-dev make git flex bison libssl-dev \
+            libelf-dev bc qemu-system-x86 qemu-utils e2fsprogs debootstrap dwarves
+      - name: fetch linux
+        run: |
+          git init linux
+          cd linux
+          git remote add origin https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git
+          git fetch --depth 1 origin "${{ github.event.inputs.ref }}" 2>&1 | tail -3
+          git checkout FETCH_HEAD
+          git log -1 --oneline
+      - name: apply candidate patch
+        if: ${{ github.event.inputs.patch_b64 != '' }}
+        run: |
+          echo "${{ github.event.inputs.patch_b64 }}" | base64 -d > /tmp/cand.patch
+          patch -p1 -d linux --dry-run < /tmp/cand.patch && patch -p1 -d linux < /tmp/cand.patch
+          echo APPLIED
+      - name: config
+        run: |
+          cd linux
+          make defconfig
+          ./scripts/config -e EXPERT -e PREEMPT_RT -e PREEMPT_BUILD -e PREEMPT \
+            -e DEBUG_KERNEL -e DEBUG_ATOMIC_SLEEP -e DEBUG_SPINLOCK -e DEBUG_MUTEXES \
+            -e KVM -e KVM_INTEL -e KVM_XEN -e DEBUG_INFO
+          make olddefconfig
+          echo '=== critical config ==='
+          for o in PREEMPT_RT DEBUG_ATOMIC_SLEEP KVM_INTEL KVM_XEN DEBUG_SPINLOCK; do
+            grep -E "^CONFIG_$o=|^# CONFIG_$o is not set" .config || echo "CONFIG_$o MISSING"
+          done
+          grep -q '^CONFIG_PREEMPT_RT=y' .config || { echo NO_RT; exit 1; }
+      - name: build
+        run: |
+          cd linux
+          make -j$(nproc) bzImage 2>&1 | tail -20
+          ls -lh arch/x86/boot/bzImage
+          grep -m1 'Linux version' .config 2>/dev/null || true
+      - name: rootfs
+        run: |
+          mkdir -p work/img
+          curl -sL --max-time 60 https://raw.githubusercontent.com/google/syzkaller/master/tools/create-image.sh -o /tmp/create-image.sh
+          chmod +x /tmp/create-image.sh
+          cd work/img
+          sudo env ADD_PACKAGE="util-linux,kmod,procps,iproute2" bash /tmp/create-image.sh -d trixie 2>&1 | tail -3
+          sudo chown -R "$(id -u):$(id -g)" trixie.img
+          curl -sL --max-time 40 'https://syzkaller.appspot.com/text?tag=ReproC&x=127cf29e580000' -o /tmp/repro.c
+          gcc -O1 -static -o repro /tmp/repro.c
+          ls -lh repro
+          {
+            echo '#!/bin/bash'
+            echo 'exec > /dev/console 2>&1'
+            echo 'echo "=== RTREPRO START ==="'
+            echo 'uname -a'
+            echo 'ls -l /dev/kvm 2>&1'
+            echo 'dmesg -c > /dev/null 2>&1 || true'
+            echo 'echo "--- run repro ---"'
+            echo '/root/repro'
+            echo 'echo "repro_rc=$?"'
+            echo 'sleep 30'
+            echo 'echo "--- dmesg scan ---"'
+            echo 'dmesg | grep -cE "sleeping function called from invalid context"'
+            echo 'dmesg | grep -A25 -E "sleeping function called from invalid context" | head -60'
+            echo 'echo "=== RTREPRO END ==="'
+            echo 'sync'
+            echo 'poweroff -f'
+          } > autorun.sh
+          chmod 755 autorun.sh
+          sudo mkdir -p /tmp/mnt
+          sudo mount -o loop trixie.img /tmp/mnt
+          sudo cp repro /tmp/mnt/root/repro
+          sudo cp autorun.sh /tmp/mnt/root/autorun.sh
+          sudo chmod 755 /tmp/mnt/root/repro /tmp/mnt/root/autorun.sh
+          printf '%s\n' '[Unit]' 'Description=autorun' 'After=multi-user.target' '' '[Service]' 'Type=oneshot' 'ExecStart=/root/autorun.sh' 'StandardOutput=null' 'StandardError=null' 'TTYPath=/dev/ttyS0' 'StandardInput=null' 'Restart=no' '' '[Install]' 'WantedBy=multi-user.target' | sudo tee /tmp/mnt/etc/systemd/system/autorun.service > /dev/null
+          sudo ln -sf /etc/systemd/system/autorun.service /tmp/mnt/etc/systemd/system/multi-user.target.wants/autorun.service
+          sudo umount /tmp/mnt
+      - name: boot and collect
+        run: |
+          set +e
+          K=$(find linux -name bzImage | head -1)
+          IMG="$GITHUB_WORKSPACE/work/img/trixie.img"
+          timeout 1500 qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 \
+            -kernel "$K" -drive "file=$IMG,format=raw,if=virtio" \
+            -append "root=/dev/vda console=ttyS0 ignore_loglevel kvm-intel.nested=1 numa=fake=1 net.ifnames=0" \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+            -nographic -no-reboot > serial.log 2>&1
+          echo "=== serial size: $(wc -c < serial.log) ==="
+          sed -n '/RTREPRO START/,/RTREPRO END/p' serial.log | head -120
+          echo "=== count ==="
+          grep -c 'sleeping function called from invalid context' serial.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rt-repro-output
+          path: |
+            serial.log
+            work/img/repro
+            /tmp/repro.c
