@@ -108,6 +108,7 @@ jobs:
         with:
           name: rt-repro2-output
           path: |
+            linux/arch/x86/boot/bzImage
             serial.log
             work/img/repro
             work/img/init.sh
