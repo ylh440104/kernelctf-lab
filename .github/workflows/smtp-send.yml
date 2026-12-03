@@ -1,0 +1,28 @@
+name: smtp-send
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        required: true
+        default: 'test'
+      patch_b64:
+        required: true
+        default: 'none'
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: decode
+        run: |
+          echo "${{ github.event.inputs.patch_b64 }}" | base64 -d > /tmp/fix.patch
+          echo "$SEND_B64" | base64 -d > /tmp/send_mail.py
+          wc -c /tmp/fix.patch /tmp/send_mail.py
+        env:
+          SEND_B64: 'aW1wb3J0IG9zCmltcG9ydCByZQppbXBvcnQgc210cGxpYgppbXBvcnQgc3NsCmZyb20gZW1haWwudXRpbHMgaW1wb3J0IGZvcm1hdGRhdGUsIG1ha2VfbXNnaWQKCk1PREUgPSBvcy5lbnZpcm9uWydNT0RFJ10KVVNFUiA9IG9zLmVudmlyb25bJ1NNVFBfVVNFUiddClBBU1MgPSBvcy5lbnZpcm9uWydTTVRQX1BBU1MnXQoKcmF3ID0gb3BlbignL3RtcC9maXgucGF0Y2gnLCBlbmNvZGluZz0ndXRmLTgnKS5yZWFkKCkKbGluZXMgPSByYXcuc3BsaXQoJ1xuJykKCnN1YmplY3QgPSAnJwpib2R5X3N0YXJ0ID0gMApmb3IgaSwgbCBpbiBlbnVtZXJhdGUobGluZXMpOgogICAgaWYgbC5zdGFydHN3aXRoKCdTdWJqZWN0OiAnKToKICAgICAgICBzdWJqZWN0ID0gbFtsZW4oJ1N1YmplY3Q6ICcpOl0uc3RyaXAoKQogICAgICAgIGJvZHlfc3RhcnQgPSBpICsgMQogICAgICAgIGJyZWFrCgpib2R5ID0gJ1xuJy5qb2luKGxpbmVzW2JvZHlfc3RhcnQ6XSkubHN0cmlwKCdcbicpCgppZiBNT0RFID09ICd0ZXN0JzoKICAgIHRvID0gJ3lsaDQ0MDEwNEBnbWFpbC5jb20nCiAgICBjYyA9ICcnCmVsc2U6CiAgICB0byA9ICdrdm1Admdlci5rZXJuZWwub3JnJwogICAgY2MgPSAoJ0RhdmlkIFdvb2Rob3VzZSA8ZHdtdzJAaW5mcmFkZWFkLm9yZz4sICcKICAgICAgICAgICdQYXVsIER1cnJhbnQgPHBhdWxAeGVuLm9yZz4sICcKICAgICAgICAgICdTZWFuIENocmlzdG9waGVyc29uIDxzZWFuamNAZ29vZ2xlLmNvbT4sICcKICAgICAgICAgICdQYW9sbyBCb256aW5pIDxwYm9uemluaUByZWRoYXQuY29tPiwgJwogICAgICAgICAgJ2xpbnV4LWtlcm5lbEB2Z2VyLmtlcm5lbC5vcmcnKQoKZGF0ZSA9IGZvcm1hdGRhdGUobG9jYWx0aW1lPVRydWUpCm1zZ2lkID0gbWFrZV9tc2dpZChkb21haW49J2dtYWlsLmNvbScpCgpoZWFkZXJzID0gWwogICAgJ0Zyb206IFlhbmcgTHVvaGFuIDwlcz4nICUgVVNFUiwKICAgICdUbzogJXMnICUgdG8sCl0KaWYgY2M6CiAgICBoZWFkZXJzLmFwcGVuZCgnQ2M6ICVzJyAlIGNjKQpoZWFkZXJzICs9IFsKICAgICdTdWJqZWN0OiAlcycgJSBzdWJqZWN0LAogICAgJ0RhdGU6ICVzJyAlIGRhdGUsCiAgICAnTWVzc2FnZS1JRDogJXMnICUgbXNnaWQsCiAgICAnTUlNRS1WZXJzaW9uOiAxLjAnLAogICAgJ0NvbnRlbnQtVHlwZTogdGV4dC9wbGFpbjsgY2hhcnNldD1VVEYtOCcsCiAgICAnQ29udGVudC1UcmFuc2Zlci1FbmNvZGluZzogOGJpdCcsCl0KCm1zZyA9ICdcbicuam9pbihoZWFkZXJzKSArICdcblxuJyArIGJvZHkKaWYgbm90IG1zZy5lbmRzd2l0aCgnXG4nKToKICAgIG1zZyArPSAnXG4nCgpyY3B0ID0gW3RvXQppZiBjYzoKICAgIHJjcHQgKz0gW3guc3RyaXAoKSBmb3IgeCBpbiBjYy5zcGxpdCgnLCcpXQpyY3B0ID0gW3JlLnN1YihyJy4qPCguKyk+JywgcidcMScsIHgpIGZvciB4IGluIHJjcHRdCgpwcmludCgnTU9ERT0lcycgJSBNT0RFKQpwcmludCgnU1VCSkVDVD0lcycgJSBzdWJqZWN0KQpwcmludCgnQk9EWV9CWVRFUz0lZCcgJSBsZW4oYm9keSkpCnByaW50KCdSQ1BUPSVzJyAlICcsICcuam9pbihyY3B0KSkKCmN0eCA9IHNzbC5jcmVhdGVfZGVmYXVsdF9jb250ZXh0KCkKd2l0aCBzbXRwbGliLlNNVFAoJ3NtdHAuZ21haWwuY29tJywgNTg3LCB0aW1lb3V0PTkwKSBhcyBzOgogICAgcy5laGxvKCkKICAgIHMuc3RhcnR0bHMoY29udGV4dD1jdHgpCiAgICBzLmVobG8oKQogICAgcy5sb2dpbihVU0VSLCBQQVNTKQogICAgcHJpbnQoJ0FVVEhfT0snKQogICAgcy5zZW5kbWFpbChVU0VSLCByY3B0LCBtc2cuZW5jb2RlKCd1dGYtOCcpKQogICAgcHJpbnQoJ1NFTlRfT0snKQogICAgcHJpbnQoJ01FU1NBR0VfSUQ9JXMnICUgbXNnaWQpCgpvcGVuKCcvdG1wL3NlbnQuZW1sJywgJ3cnLCBlbmNvZGluZz0ndXRmLTgnKS53cml0ZShtc2cp'
+      - name: send
+        env:
+          SMTP_USER: 'ylh440104@gmail.com'
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MODE: ${{ github.event.inputs.mode }}
+        run: python3 /tmp/send_mail.py
