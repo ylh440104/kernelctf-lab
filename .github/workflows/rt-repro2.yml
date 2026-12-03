@@ -61,7 +61,13 @@ jobs:
       - name: build
         run: |
           cd linux
-          make -j$(nproc) bzImage 2>&1 | tail -25
+          make -j$(nproc) bzImage > /tmp/build.log 2>&1
+          RC=$?
+          echo "build_rc=$RC"
+          echo '=== errors ==='
+          grep -nE 'error:|Error [0-9]|No rule to make|fatal error|not found' /tmp/build.log | head -40
+          echo '=== tail ==='
+          tail -40 /tmp/build.log
           ls -lh arch/x86/boot/bzImage
       - name: rootfs
         run: |
