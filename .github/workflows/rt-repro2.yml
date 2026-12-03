@@ -74,28 +74,7 @@ jobs:
           curl -sL --max-time 40 'https://syzkaller.appspot.com/text?tag=ReproC&x=127cf29e580000' -o /tmp/repro.c
           gcc -O1 -static -o repro /tmp/repro.c
           ls -lh repro
-          cat > init.sh <<'EOF'
-#!/bin/sh
-mount -t devtmpfs devtmpfs /dev 2>/dev/null
-mount -t proc proc /proc 2>/dev/null
-mount -t sysfs sysfs /sys 2>/dev/null
-exec > /dev/console 2>&1
-echo "=== RTREPRO START ==="
-uname -a
-ls -l /dev/kvm 2>&1
-grep -c vmx /proc/cpuinfo 2>/dev/null
-echo "--- run repro (30s cap) ---"
-timeout 30 /repro
-echo "repro_rc=$?"
-sleep 10
-echo "--- dmesg scan ---"
-dmesg | grep -cE "sleeping function called from invalid context"
-dmesg | grep -E "BUG: sleeping function called from invalid context" | tail -3
-dmesg | grep -A30 -E "BUG: sleeping function called from invalid context" | head -70
-echo "=== RTREPRO END ==="
-sync
-poweroff -f
-EOF
+          echo 'IyEvYmluL3NoCm1vdW50IC10IGRldnRtcGZzIGRldnRtcGZzIC9kZXYgMj4vZGV2L251bGwKbW91bnQgLXQgcHJvYyBwcm9jIC9wcm9jIDI+L2Rldi9udWxsCm1vdW50IC10IHN5c2ZzIHN5c2ZzIC9zeXMgMj4vZGV2L251bGwKZXhlYyA+IC9kZXYvY29uc29sZSAyPiYxCmVjaG8gIj09PSBSVFJFUFJPIFNUQVJUID09PSIKdW5hbWUgLWEKbHMgLWwgL2Rldi9rdm0gMj4mMQpncmVwIC1jIHZteCAvcHJvYy9jcHVpbmZvIDI+L2Rldi9udWxsCmVjaG8gIi0tLSBydW4gcmVwcm8gKDMwcyBjYXApIC0tLSIKdGltZW91dCAzMCAvcmVwcm8KZWNobyAicmVwcm9fcmM9JD8iCnNsZWVwIDEwCmVjaG8gIi0tLSBkbWVzZyBzY2FuIC0tLSIKZG1lc2cgfCBncmVwIC1jRSAic2xlZXBpbmcgZnVuY3Rpb24gY2FsbGVkIGZyb20gaW52YWxpZCBjb250ZXh0IgpkbWVzZyB8IGdyZXAgLUEzMCAtRSAiQlVHOiBzbGVlcGluZyBmdW5jdGlvbiBjYWxsZWQgZnJvbSBpbnZhbGlkIGNvbnRleHQiIHwgaGVhZCAtNzAKZWNobyAiPT09IFJUUkVQUk8gRU5EID09PSIKc3luYwpwb3dlcm9mZiAtZgo=' | base64 -d > init.sh
           chmod 755 init.sh
           sudo mkdir -p /tmp/mnt
           sudo mount -o loop trixie.img /tmp/mnt
