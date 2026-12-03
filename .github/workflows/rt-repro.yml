@@ -6,8 +6,8 @@ on:
         required: true
         default: 'master'
       patch_b64:
-        required: true
-        default: ''
+        required: false
+        default: 'none'
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -28,7 +28,7 @@ jobs:
           git checkout FETCH_HEAD
           git log -1 --oneline
       - name: apply candidate patch
-        if: ${{ github.event.inputs.patch_b64 != '' }}
+        if: ${{ github.event.inputs.patch_b64 != 'none' }}
         run: |
           echo "${{ github.event.inputs.patch_b64 }}" | base64 -d > /tmp/cand.patch
           patch -p1 -d linux --dry-run < /tmp/cand.patch && patch -p1 -d linux < /tmp/cand.patch
