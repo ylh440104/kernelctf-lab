@@ -164,7 +164,7 @@ jobs:
               "ioctl\$UBLK_U_IO_NEED_GET_DATA",
               "syz_ublk_setup_io_uring", "syz_ublk_add_dev",
               "syz_ublk_setup_queues", "syz_ublk_process_io"
-            ],,
+            ],
             "sandbox": "$SB",
             "reproduce": true,
             "ignores": ["WARNING in __kvm_gpc_refresh", "WARNING: bad unlock balance in ntfs_readdir", "possible deadlock in blk_request_module", "WARNING: ODEBUG bug in dm_table_presuspend_targets"]
