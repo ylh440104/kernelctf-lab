@@ -58,12 +58,12 @@ jobs:
       - name: verify kernel and config
         run: |
           find work/kernel -maxdepth 5 -type f -printf '%p %s\n'
-          BZ=$(find work/kernel -name bzImage | head -1)
-          VM=$(find work/kernel -name vmlinux | head -1)
-          CFG=$(find work/kernel -name KERNEL_CONFIG -o -name .config | head -1)
-          test -n "$BZ"
-          test -n "$VM"
-          test -n "$CFG"
+          BZ=$(realpath "$(find work/kernel -name bzImage -print -quit)")
+          VM=$(realpath "$(find work/kernel -name vmlinux -print -quit)")
+          CFG=$(realpath "$(find work/kernel -name KERNEL_CONFIG -print -quit)")
+          test -s "$BZ"
+          test -s "$VM"
+          test -s "$CFG"
           grep -q '^CONFIG_KASAN=y' "$CFG"
           grep -q '^CONFIG_KCOV=y' "$CFG"
           grep -q '^# CONFIG_IO_URING is not set' "$CFG"
@@ -79,7 +79,7 @@ jobs:
           cd work/img
           sudo env ADD_PACKAGE="isc-dhcp-client,ifupdown,iproute2,net-tools,openssh-server,curl,tar,gcc,libc6-dev,time,strace,sudo,less,psmisc" bash /tmp/create-image.sh -d trixie 2>&1 | tail -5
           sudo chown -R "$(id -u):$(id -g)" trixie.img trixie.id_rsa
-          chmod 600 "$GITHUB_WORKSPACE/work/img/trixie.id_rsa"
+          chmod 600 trixie.id_rsa
       - name: write manager config
         run: |
           WS="$GITHUB_WORKSPACE"
