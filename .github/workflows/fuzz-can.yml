@@ -163,7 +163,7 @@ jobs:
               "connect\$can_bcm", "sendmsg\$can_bcm", "recvmsg\$can_bcm", "socket\$can_j1939",
               "bind\$can_j1939", "connect\$can_j1939", "sendmsg\$can_j1939", "recvmsg\$can_j1939",
               "ioctl\$ifreq_SIOCGIFINDEX_vcan", "syz_clone", "syz_clone3", "mmap",
-              "munmap", "read", "write", "close"
+              "munmap", "read", "write", "close", "clock_gettime"
             ],
             "sandbox": "$SB",
             "reproduce": true,
