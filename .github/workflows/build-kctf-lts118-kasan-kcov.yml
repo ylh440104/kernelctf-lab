@@ -1,0 +1,75 @@
+name: build-kctf-lts118-kasan-kcov
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        required: true
+        default: 'b869a5313cbfe7102873d3de318ddb68675146d0'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential flex bison libssl-dev libelf-dev libncurses-dev bc pkg-config libdw-dev dwarves rsync cpio
+      - name: fetch official lts source
+        run: |
+          git init linux
+          cd linux
+          git remote add origin https://github.com/gregkh/linux.git
+          git fetch --depth 1 origin "${{ github.event.inputs.commit }}"
+          git checkout FETCH_HEAD
+          echo "source_commit=$(git rev-parse HEAD)"
+          echo "kernel_version=$(make -s kernelversion)"
+      - name: download official kctf lts config
+        run: |
+          curl -fsSL --retry 4 --retry-delay 3 https://storage.googleapis.com/kernelctf-build/releases/lts-6.12.118-kasan/.config -o linux/.config
+          wc -c linux/.config
+          grep -E '^CONFIG_KASAN=y|^CONFIG_KCOV=y|^# CONFIG_IO_URING is not set|^# CONFIG_USER_NS is not set' linux/.config
+      - name: enable kcov
+        run: |
+          cd linux
+          ./scripts/config --file .config -e KCOV -e KCOV_ENABLE_COMPARISONS -e KCOV_INSTRUMENT_ALL -e DEBUG_FS -e DEBUG_INFO_NONE
+          ./scripts/config --file .config -d DEBUG_INFO -d DEBUG_INFO_DWARF5 -d DEBUG_INFO_DWARF4 -d DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d MODULE_SIG -d MODULE_SIG_ALL -d GDB_SCRIPTS
+          make olddefconfig
+          test "$(make -s kernelversion)" = '6.12.118'
+          grep -q '^CONFIG_KASAN=y' .config
+          grep -q '^CONFIG_KCOV=y' .config
+          grep -q '^CONFIG_KCOV_ENABLE_COMPARISONS=y' .config
+          echo '=== final config flags ==='
+          grep -E '^CONFIG_(KASAN|KCOV|KCOV_ENABLE_COMPARISONS|KCOV_INSTRUMENT_ALL|DEBUG_FS|DEBUG_INFO_NONE)=|^# CONFIG_(IO_URING|USER_NS) is not set' .config
+          git rev-parse HEAD > ../SOURCE_COMMIT
+          make -s kernelversion > ../KERNEL_VERSION
+          cp .config ../KERNEL_CONFIG
+      - name: build kernel
+        run: |
+          cd linux
+          set +e
+          make -j$(nproc) bzImage > ../build-bzimage.log 2>&1
+          rc=$?
+          echo "bzimage_rc=$rc"
+          tail -50 ../build-bzimage.log
+          test $rc -eq 0 || exit $rc
+          make -j$(nproc) vmlinux > ../build-vmlinux.log 2>&1
+          rc=$?
+          echo "vmlinux_rc=$rc"
+          tail -50 ../build-vmlinux.log
+          test $rc -eq 0 || exit $rc
+          ls -lh arch/x86/boot/bzImage vmlinux
+          nm vmlinux | grep -cE 'kvm_xen_set_evtchn_fast|dm_table_presuspend_targets|j1939' || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-kctf-lts-6.12.118-kasan-kcov
+          path: |
+            linux/arch/x86/boot/bzImage
+            linux/vmlinux
+            KERNEL_CONFIG
+            KERNEL_VERSION
+            SOURCE_COMMIT
+            build-bzimage.log
+            build-vmlinux.log
+          retention-days: 90
