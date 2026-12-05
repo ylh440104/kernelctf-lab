@@ -1,0 +1,173 @@
+name: fuzz-kctf-lts118
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        required: true
+        default: '47505408897'
+      artifact_name:
+        required: true
+        default: 'kernel-kctf-lts-6.12.118-kasan-kcov'
+      sandbox:
+        required: true
+        default: 'setuid'
+      shard:
+        required: true
+        default: '0'
+      workdir_run_id:
+        required: true
+        default: '0'
+      duration:
+        required: true
+        default: '18'
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo apt-get clean
+          df -h /
+      - name: dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libc6-dev make git flex bison libssl-dev libelf-dev bc qemu-system-x86 qemu-utils e2fsprogs debootstrap openssh-client
+      - name: clone syzkaller
+        run: |
+          git clone --depth 1 https://github.com/google/syzkaller.git
+          cd syzkaller
+          make -j$(nproc) TARGETOS=linux TARGETVMARCH=amd64 TARGETARCH=amd64 all 2>&1 | tail -12
+          test -x bin/syz-manager
+          test -x bin/linux_amd64/syz-executor
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: download exact kernel artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ github.event.inputs.artifact_name }}
+          path: work/kernel
+          run-id: ${{ github.event.inputs.kernel_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: verify kernel and config
+        run: |
+          find work/kernel -maxdepth 5 -type f -printf '%p %s\n'
+          BZ=$(find work/kernel -name bzImage | head -1)
+          VM=$(find work/kernel -name vmlinux | head -1)
+          CFG=$(find work/kernel -name KERNEL_CONFIG -o -name .config | head -1)
+          test -n "$BZ"
+          test -n "$VM"
+          test -n "$CFG"
+          grep -q '^CONFIG_KASAN=y' "$CFG"
+          grep -q '^CONFIG_KCOV=y' "$CFG"
+          grep -q '^# CONFIG_IO_URING is not set' "$CFG"
+          grep -q '^# CONFIG_USER_NS is not set' "$CFG"
+          echo "KERNEL_BZIMAGE=$BZ" >> "$GITHUB_ENV"
+          echo "KERNEL_OBJ=$(dirname "$VM")" >> "$GITHUB_ENV"
+          echo 'CONFIG_KASAN=y CONFIG_KCOV=y KERNELCTF_LTS_CONFIG_OK'
+      - name: prepare rootfs
+        run: |
+          mkdir -p work/img
+          curl -fsSL --retry 3 --retry-delay 2 --max-time 60 https://raw.githubusercontent.com/google/syzkaller/master/tools/create-image.sh -o /tmp/create-image.sh
+          chmod +x /tmp/create-image.sh
+          cd work/img
+          sudo env ADD_PACKAGE="isc-dhcp-client,ifupdown,iproute2,net-tools,openssh-server,curl,tar,gcc,libc6-dev,time,strace,sudo,less,psmisc" bash /tmp/create-image.sh -d trixie 2>&1 | tail -5
+          sudo chown -R "$(id -u):$(id -g)" trixie.img trixie.id_rsa
+          cp trixie.img trixie.id_rsa "$GITHUB_WORKSPACE/work/img/"
+          chmod 600 "$GITHUB_WORKSPACE/work/img/trixie.id_rsa"
+      - name: write manager config
+        run: |
+          WS="$GITHUB_WORKSPACE"
+          SB="${{ github.event.inputs.sandbox }}"
+          cat > work/config.cfg << CFG
+          {
+            "name": "kctf-lts118-${{ github.event.inputs.shard }}",
+            "target": "linux/amd64",
+            "http": "127.0.0.1:56741",
+            "workdir": "$WS/work/syz-workdir",
+            "kernel_obj": "$KERNEL_OBJ",
+            "image": "$WS/work/img/trixie.img",
+            "sshkey": "$WS/work/img/trixie.id_rsa",
+            "syzkaller": "$WS/syzkaller",
+            "procs": 3,
+            "type": "qemu",
+            "vm": {
+              "count": 2,
+              "kernel": "$KERNEL_BZIMAGE",
+              "cmdline": "root=/dev/sda console=ttyS0 oops=panic panic=1 net.ifnames=0",
+              "cpu": 2,
+              "mem": 3072,
+              "network_device": "virtio-net-pci",
+              "qemu_args": "-enable-kvm -cpu host"
+            },
+            "cover": true,
+            "sandbox": "$SB",
+            "reproduce": true,
+            "ignores": ["WARNING in __kvm_gpc_refresh", "WARNING: bad unlock balance in ntfs_readdir", "possible deadlock in blk_request_module"]
+          }
+          CFG
+          cat work/config.cfg
+      - name: restore corpus
+        if: ${{ github.event.inputs.workdir_run_id != '0' }}
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: workdir-kctf-lts118-shard${{ github.event.inputs.shard }}
+          path: work/restore
+          run-id: ${{ github.event.inputs.workdir_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: install restored corpus
+        if: ${{ github.event.inputs.workdir_run_id != '0' }}
+        run: |
+          if compgen -G 'work/restore/*' > /dev/null; then cp -a work/restore/. work/syz-workdir/; fi
+      - name: run syz-manager
+        run: |
+          cd work
+          DUR=${{ github.event.inputs.duration }}
+          "$GITHUB_WORKSPACE/syzkaller/bin/syz-manager" -config config.cfg > syz-manager.log 2>&1 &
+          MPID=$!
+          sleep 120
+          tail -35 syz-manager.log || true
+          REMAIN=$((DUR * 60))
+          while [ $REMAIN -gt 0 ]; do
+            if ! kill -0 $MPID 2>/dev/null; then echo MANAGER_EXITED_EARLY; break; fi
+            sleep 60
+            REMAIN=$((REMAIN - 60))
+            grep -E 'syscalls *:|exec total=|crash:' syz-manager.log | tail -4 || true
+          done
+          kill -INT $MPID 2>/dev/null || true
+          sleep 20
+          tail -50 syz-manager.log || true
+      - name: collect
+        if: always()
+        run: |
+          echo '=== final stats ==='
+          grep -E 'syscalls *:|exec total=|crash:' work/syz-manager.log 2>/dev/null | tail -20 || true
+          echo '=== crashes ==='
+          ls -la work/syz-workdir/crashes/ 2>/dev/null || echo NONE
+          for d in work/syz-workdir/crashes/*/; do
+            [ -d "$d" ] || continue
+            echo "### $d"
+            cat "$d/description" 2>/dev/null || true
+            ls "$d" 2>/dev/null || true
+          done
+          cp work/syz-manager.log . 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-kctf-lts118-shard${{ github.event.inputs.shard }}
+          path: |
+            work/syz-manager.log
+            work/config.cfg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workdir-kctf-lts118-shard${{ github.event.inputs.shard }}
+          path: work/syz-workdir
+          retention-days: 30
