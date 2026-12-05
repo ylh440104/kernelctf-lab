@@ -79,7 +79,6 @@ jobs:
           cd work/img
           sudo env ADD_PACKAGE="isc-dhcp-client,ifupdown,iproute2,net-tools,openssh-server,curl,tar,gcc,libc6-dev,time,strace,sudo,less,psmisc" bash /tmp/create-image.sh -d trixie 2>&1 | tail -5
           sudo chown -R "$(id -u):$(id -g)" trixie.img trixie.id_rsa
-          cp trixie.img trixie.id_rsa "$GITHUB_WORKSPACE/work/img/"
           chmod 600 "$GITHUB_WORKSPACE/work/img/trixie.id_rsa"
       - name: write manager config
         run: |
