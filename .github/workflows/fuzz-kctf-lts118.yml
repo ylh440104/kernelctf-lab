@@ -20,6 +20,12 @@ on:
       duration:
         required: true
         default: '18'
+      procs:
+        required: false
+        default: '4'
+      vm_count:
+        required: false
+        default: '2'
 jobs:
   fuzz:
     runs-on: ubuntu-latest
@@ -94,10 +100,10 @@ jobs:
             "image": "$WS/work/img/trixie.img",
             "sshkey": "$WS/work/img/trixie.id_rsa",
             "syzkaller": "$WS/syzkaller",
-            "procs": 3,
+            "procs": ${{ github.event.inputs.procs }},
             "type": "qemu",
             "vm": {
-              "count": 2,
+              "count": ${{ github.event.inputs.vm_count }},
               "kernel": "$KERNEL_BZIMAGE",
               "cmdline": "root=/dev/sda console=ttyS0 oops=panic panic=1 net.ifnames=0",
               "cpu": 2,
