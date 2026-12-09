@@ -1,0 +1,98 @@
+name: dmcrypt-probe
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        required: true
+        default: '47505408897'
+      artifact_name:
+        required: true
+        default: 'kernel-kctf-lts-6.12.118-kasan-kcov'
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils e2fsprogs debootstrap gcc
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: write probe
+        run: |
+          mkdir -p work/src work/bin
+          base64 -d > work/src/probe.c <<'B64EOF'
+I2RlZmluZSBfR05VX1NPVVJDRQojaW5jbHVkZSA8ZXJybm8uaD4KI2luY2x1ZGUgPGZjbnRsLmg+CiNpbmNsdWRlIDxsaW51eC9kbS1pb2N0bC5oPgojaW5jbHVkZSA8c3RkaW50Lmg+CiNpbmNsdWRlIDxzdGRpby5oPgojaW5jbHVkZSA8c3RkbGliLmg+CiNpbmNsdWRlIDxzdHJpbmcuaD4KI2luY2x1ZGUgPHN5cy9pb2N0bC5oPgojaW5jbHVkZSA8c3lzL3N0YXQuaD4KI2luY2x1ZGUgPHN5cy9zeXNtYWNyb3MuaD4KI2luY2x1ZGUgPHN5cy90eXBlcy5oPgojaW5jbHVkZSA8dW5pc3RkLmg+CgpzdGF0aWMgY2hhciBidWZbODE5Ml07CgpzdGF0aWMgc3RydWN0IGRtX2lvY3RsICppbml0X2lvY3RsKGNvbnN0IGNoYXIgKm5hbWUpCnsKCXN0cnVjdCBkbV9pb2N0bCAqZCA9IChzdHJ1Y3QgZG1faW9jdGwgKilidWY7CgoJbWVtc2V0KGJ1ZiwgMCwgc2l6ZW9mKGJ1ZikpOwoJZC0+dmVyc2lvblswXSA9IERNX1ZFUlNJT05fTUFKT1I7CglkLT52ZXJzaW9uWzFdID0gRE1fVkVSU0lPTl9NSU5PUjsKCWQtPnZlcnNpb25bMl0gPSBETV9WRVJTSU9OX1BBVENITEVWRUw7CglkLT5kYXRhX3NpemUgPSBzaXplb2YoYnVmKTsKCWQtPmRhdGFfc3RhcnQgPSBzaXplb2Yoc3RydWN0IGRtX2lvY3RsKTsKCXN0cm5jcHkoZC0+bmFtZSwgbmFtZSwgc2l6ZW9mKGQtPm5hbWUpIC0gMSk7CglyZXR1cm4gZDsKfQoKc3RhdGljIGludCBkZXZfY3JlYXRlKGludCBmZCwgY29uc3QgY2hhciAqbmFtZSkKewoJc3RydWN0IGRtX2lvY3RsICpkID0gaW5pdF9pb2N0bChuYW1lKTsKCglyZXR1cm4gaW9jdGwoZmQsIERNX0RFVl9DUkVBVEUsIGQpOwp9CgpzdGF0aWMgaW50IGRldl9yZW1vdmUoaW50IGZkLCBjb25zdCBjaGFyICpuYW1lKQp7CglzdHJ1Y3QgZG1faW9jdGwgKmQgPSBpbml0X2lvY3RsKG5hbWUpOwoKCXJldHVybiBpb2N0bChmZCwgRE1fREVWX1JFTU9WRSwgZCk7Cn0KCnN0YXRpYyBpbnQgdGFibGVfbG9hZChpbnQgZmQsIGNvbnN0IGNoYXIgKm5hbWUsIGNvbnN0IGNoYXIgKnRhcmdldCkKewoJc3RydWN0IGRtX2lvY3RsICpkID0gaW5pdF9pb2N0bChuYW1lKTsKCXN0cnVjdCBkbV90YXJnZXRfc3BlYyAqdHM7CgljaGFyICpwYXJhbXM7CglzaXplX3QgcGxlbiA9IHN0cmxlbih0YXJnZXQpICsgMTsKCXNpemVfdCBvZmYsIHRvdGFsOwoKCXRzID0gKHN0cnVjdCBkbV90YXJnZXRfc3BlYyAqKShidWYgKyBkLT5kYXRhX3N0YXJ0KTsKCXRzLT5zZWN0b3Jfc3RhcnQgPSAwOwoJdHMtPmxlbmd0aCA9IDIwNDg7CglzdHJuY3B5KHRzLT50YXJnZXRfdHlwZSwgImNyeXB0Iiwgc2l6ZW9mKHRzLT50YXJnZXRfdHlwZSkgLSAxKTsKCXBhcmFtcyA9IChjaGFyICopdHMgKyBzaXplb2Yoc3RydWN0IGRtX3RhcmdldF9zcGVjKTsKCW1lbWNweShwYXJhbXMsIHRhcmdldCwgcGxlbik7CglvZmYgPSBzaXplb2Yoc3RydWN0IGRtX3RhcmdldF9zcGVjKSArIHBsZW47CglvZmYgPSAob2ZmICsgNykgJiB+N1VMOwoJdHMtPm5leHQgPSBvZmY7Cgl0b3RhbCA9IGQtPmRhdGFfc3RhcnQgKyBvZmY7CglkLT5kYXRhX3NpemUgPSB0b3RhbDsKCWQtPnRhcmdldF9jb3VudCA9IDE7CglyZXR1cm4gaW9jdGwoZmQsIERNX1RBQkxFX0xPQUQsIGQpOwp9CgpzdGF0aWMgY29uc3QgY2hhciAqa2V5NjQgPQoJIjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiOwpzdGF0aWMgY29uc3QgY2hhciAqa2V5MTI4ID0KCSIwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIgoJIjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYiOwoKc3RydWN0IHZhcmlhbnQgewoJY29uc3QgY2hhciAqY2lwaGVyOwoJY29uc3QgY2hhciAqa2V5OwoJY29uc3QgY2hhciAqb3B0czsKfTsKCmludCBtYWluKHZvaWQpCnsKCXN0YXRpYyBjb25zdCBzdHJ1Y3QgdmFyaWFudCB2c1tdID0gewoJCXsiY2FwaTpnY20oYWVzKS1yYW5kb20iLCBrZXk2NCwKCQkgIiAyIGludGVncml0eTozMjphZWFkIGludGVncml0eV9rZXlfc2l6ZTozMiJ9LAoJCXsiY2FwaTpnY20oYWVzKS1yYW5kb20iLCBrZXkxMjgsCgkJICIgMiBpbnRlZ3JpdHk6MzI6YWVhZCBpbnRlZ3JpdHlfa2V5X3NpemU6MzIifSwKCQl7ImNhcGk6Z2NtKGFlcyktcmFuZG9tIiwga2V5NjQsICIgMSBpbnRlZ3JpdHk6MzI6YWVhZCJ9LAoJCXsiY2FwaTpnY20oYWVzKSIsIGtleTY0LAoJCSAiIDIgaW50ZWdyaXR5OjMyOmFlYWQgaW50ZWdyaXR5X2tleV9zaXplOjMyIn0sCgkJeyJjYXBpOmdjbShhZXMpLXJhbmRvbSIsIGtleTY0LCAiIn0sCgkJeyJhZXMteHRzLXBsYWluNjQiLCBrZXk2NCwgIiJ9LAoJfTsKCWludCBmZCwgaTsKCWNoYXIgbmFtZVszMl07CgoJbWtub2QoIi9kZXYvbWFwcGVyL2NvbnRyb2wiLCBTX0lGQ0hSIHwgMDYwMCwgbWFrZWRldigxMCwgMjM2KSk7CgoJZmQgPSBvcGVuKCIvZGV2L21hcHBlci9jb250cm9sIiwgT19SRFdSKTsKCWlmIChmZCA8IDApIHsKCQlwcmludGYoIm9wZW4gY29udHJvbCBmYWlsZWQgZXJybm89JWRcbiIsIGVycm5vKTsKCQlyZXR1cm4gMTsKCX0KCXByaW50ZigiY29udHJvbCBmZCBva1xuIik7CgoJZm9yIChpID0gMDsgaSA8IChpbnQpKHNpemVvZih2cykgLyBzaXplb2YodnNbMF0pKTsgaSsrKSB7CgkJY2hhciB0YXJnZXRbMTAyNF07CgkJaW50IHI7CgoJCXNucHJpbnRmKG5hbWUsIHNpemVvZihuYW1lKSwgInN5eiVkIiwgaSk7CgkJc25wcmludGYodGFyZ2V0LCBzaXplb2YodGFyZ2V0KSwKCQkJICIlcyAlcyA0MDk2IC9kZXYvdmRhIDEyOCVzIiwKCQkJIHZzW2ldLmNpcGhlciwgdnNbaV0ua2V5LCB2c1tpXS5vcHRzKTsKCgkJcHJpbnRmKCJWQVJJQU5UICVkIHN0YXJ0XG4iLCBpKTsKCQlmZmx1c2goc3Rkb3V0KTsKCgkJciA9IGRldl9jcmVhdGUoZmQsIG5hbWUpOwoJCXByaW50ZigiVkFSSUFOVCAlZCBjcmVhdGUgcmM9JWQgZXJybm89JWRcbiIsIGksIHIsIGVycm5vKTsKCQlmZmx1c2goc3Rkb3V0KTsKCQlpZiAociA8IDApCgkJCWNvbnRpbnVlOwoKCQlyID0gdGFibGVfbG9hZChmZCwgbmFtZSwgdGFyZ2V0KTsKCQlwcmludGYoIlZBUklBTlQgJWQgbG9hZCByYz0lZCBlcnJubz0lZFxuIiwgaSwgciwgZXJybm8pOwoJCWZmbHVzaChzdGRvdXQpOwoKCQlyID0gZGV2X3JlbW92ZShmZCwgbmFtZSk7CgkJcHJpbnRmKCJWQVJJQU5UICVkIHJlbW92ZSByYz0lZCBlcnJubz0lZFxuIiwgaSwgciwgZXJybm8pOwoJCWZmbHVzaChzdGRvdXQpOwoJfQoKCXByaW50ZigiQUxMIERPTkVcbiIpOwoJZmZsdXNoKHN0ZG91dCk7CglyZXR1cm4gMDsKfQ==
+          B64EOF
+          wc -l work/src/probe.c
+          gcc -O1 -static -o work/bin/probe work/src/probe.c
+          ls -lh work/bin/probe
+      - name: download kernel
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ github.event.inputs.artifact_name }}
+          path: work/kernel
+          run-id: ${{ github.event.inputs.kernel_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: prepare image
+        run: |
+          mkdir -p work/img
+          curl -sL --max-time 60 https://raw.githubusercontent.com/google/syzkaller/master/tools/create-image.sh -o /tmp/create-image.sh
+          chmod +x /tmp/create-image.sh
+          cd work/img
+          sudo env ADD_PACKAGE="util-linux,kmod,procps" bash /tmp/create-image.sh -d trixie 2>&1 | tail -3
+          sudo chown -R "$(id -u):$(id -g)" trixie.img trixie.id_rsa
+          {
+            echo '#!/bin/bash'
+            echo 'exec > /dev/console 2>&1'
+            echo 'echo "=== DMCRYPT PROBE START ==="'
+            echo 'uname -a'
+            echo 'mkdir -p /dev/mapper'
+            echo 'mknod /dev/mapper/control c 10 236 2>/dev/null'
+            echo 'ls -l /dev/mapper/control /dev/vda'
+            echo 'cd /root'
+            echo '/root/probe'
+            echo "echo probe_rc=\$?"
+            echo 'echo "=== DMCRYPT PROBE END ==="'
+            echo 'sync'
+            echo 'poweroff -f'
+          } > autorun.sh
+          chmod 755 autorun.sh
+          cat autorun.sh
+          sudo mkdir -p /tmp/mnt
+          sudo mount -o loop trixie.img /tmp/mnt
+          sudo cp "$GITHUB_WORKSPACE/work/bin/probe" /tmp/mnt/root/probe
+          sudo cp autorun.sh /tmp/mnt/root/autorun.sh
+          sudo chmod 755 /tmp/mnt/root/probe /tmp/mnt/root/autorun.sh
+          printf '%s\n' '[Unit]' 'Description=autorun' 'After=multi-user.target' '' '[Service]' 'Type=oneshot' 'ExecStart=/root/autorun.sh' 'StandardOutput=null' 'StandardError=null' 'TTYPath=/dev/ttyS0' 'StandardInput=null' 'Restart=no' '' '[Install]' 'WantedBy=multi-user.target' | sudo tee /tmp/mnt/etc/systemd/system/autorun.service > /dev/null
+          sudo ln -sf /etc/systemd/system/autorun.service /tmp/mnt/etc/systemd/system/multi-user.target.wants/autorun.service
+          sudo umount /tmp/mnt
+      - name: boot and collect
+        run: |
+          set +e
+          K=$(find work/kernel -name 'bzImage' | head -1)
+          echo "kernel=$K"
+          IMG="$GITHUB_WORKSPACE/work/img/trixie.img"
+          timeout 2400 qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 \
+            -kernel "$K" -drive "file=$IMG,format=raw,if=virtio" \
+            -append "root=/dev/vda console=ttyS0 oops=panic panic=1 net.ifnames=0" \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+            -nographic -no-reboot > serial.log 2>&1
+          echo "=== serial size: $(wc -c < serial.log) ==="
+          sed -n '/DMCRYPT PROBE START/,/DMCRYPT PROBE END/p' serial.log | head -120
+          echo "=== crash markers ==="
+          grep -icE 'BUG: KASAN|general protection fault|kernel BUG at|Kernel panic' serial.log
+          echo "=== crash detail ==="
+          grep -nE 'BUG: KASAN|general protection|kernel BUG at|Kernel panic|RIP:|Call Trace' serial.log | head -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dmcrypt-probe-log
+          path: serial.log
+          retention-days: 30
