@@ -34,6 +34,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/google/syzkaller /tmp/syzk
           cd /tmp/syzk
+          make generate
           go build -o bin/syz-prog2c ./tools/syz-prog2c
           ls -lh bin/syz-prog2c
       - name: convert repro
