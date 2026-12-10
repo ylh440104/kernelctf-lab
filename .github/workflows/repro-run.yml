@@ -41,7 +41,7 @@ jobs:
           mkdir -p work/src work/bin
           cp "${{ github.event.inputs.prog_path }}" work/src/repro.prog
           wc -l work/src/repro.prog
-          /tmp/syzk/bin/syz-prog2c -prog work/src/repro.prog -sandbox none -threaded=false -repeat=false > work/src/repro.c 2> work/src/prog2c.err || true
+          /tmp/syzk/bin/syz-prog2c -prog work/src/repro.prog -sandbox none -repeat=0 > work/src/repro.c 2> work/src/prog2c.err || true
           echo "--- prog2c stderr ---"
           head -20 work/src/prog2c.err
           wc -l work/src/repro.c
