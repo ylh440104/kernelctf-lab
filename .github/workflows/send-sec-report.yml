@@ -1,0 +1,58 @@
+name: send-sec-report
+on:
+  workflow_dispatch:
+    inputs:
+      mail_to:
+        required: true
+      mail_subject:
+        required: true
+      mail_body_b64:
+        required: true
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: send
+        env:
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ inputs.mail_to }}
+          MAIL_SUBJECT: ${{ inputs.mail_subject }}
+          MAIL_BODY_B64: ${{ inputs.mail_body_b64 }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, re, smtplib, ssl
+          from email.utils import formatdate, make_msgid
+
+          user = 'ylh440104@gmail.com'
+          pwd = os.environ['SMTP_PASS']
+          to = os.environ['MAIL_TO']
+          subject = os.environ['MAIL_SUBJECT']
+          body = base64.b64decode(os.environ['MAIL_BODY_B64']).decode('utf-8')
+
+          headers = [
+              'From: Yang Luohan <%s>' % user,
+              'To: %s' % to,
+              'Subject: %s' % subject,
+              'Date: %s' % formatdate(localtime=True),
+              'Message-ID: %s' % make_msgid(domain='gmail.com'),
+              'MIME-Version: 1.0',
+              'Content-Type: text/plain; charset=UTF-8',
+              'Content-Transfer-Encoding: 8bit',
+          ]
+          msg = '\n'.join(headers) + '\n\n' + body
+          if not msg.endswith('\n'):
+              msg += '\n'
+
+          ctx = ssl.create_default_context()
+          with smtplib.SMTP('smtp.gmail.com', 587, timeout=90) as s:
+              s.ehlo()
+              s.starttls(context=ctx)
+              s.ehlo()
+              s.login(user, pwd)
+              s.sendmail(user, [to], msg.encode('utf-8'))
+          print('SENT_OK')
+          print('TO=%s' % to)
+          print('SUBJECT=%s' % subject)
+          print('BODY_BYTES=%d' % len(body))
+          PY
