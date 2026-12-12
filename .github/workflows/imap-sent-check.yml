@@ -1,0 +1,52 @@
+name: imap-sent-check
+on:
+  workflow_dispatch:
+    inputs:
+      subject:
+        required: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: check
+        env:
+          SMTP_USER: 'ylh440104@gmail.com'
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SUBJECT: ${{ inputs.subject }}
+        run: |
+          python3 - <<'PY'
+          import email, imaplib, os, re
+          from email.header import decode_header
+
+          user = os.environ['SMTP_USER']
+          pwd = os.environ['SMTP_PASS']
+          subject = os.environ['SUBJECT']
+
+          def dec(s):
+              if not s:
+                  return ''
+              out = []
+              for txt, enc in decode_header(s):
+                  out.append(txt.decode(enc or 'utf-8', 'replace') if isinstance(txt, bytes) else txt)
+              return ''.join(out)
+
+          M = imaplib.IMAP4_SSL('imap.gmail.com')
+          M.login(user, pwd)
+          print('IMAP_LOGIN_OK')
+          for box in ['"[Gmail]/Sent Mail"', '"[Gmail]/All Mail"']:
+              typ, _ = M.select(box)
+              if typ != 'OK':
+                  print('SELECT_FAIL', box)
+                  continue
+              typ, data = M.search(None, '(HEADER Subject "%s")' % subject)
+              ids = data[0].split()
+              print('BOX=%s MATCHES=%d' % (box, len(ids)))
+              if ids:
+                  typ, msg = M.fetch(ids[-1], '(BODY.PEEK[HEADER.FIELDS (FROM TO DATE SUBJECT MESSAGE-ID)])')
+                  raw = msg[0][1].decode('utf8', 'ignore')
+                  for line in raw.split('\n'):
+                      if line.strip():
+                          print(dec(line.strip()))
+          M.logout()
+          PY
