@@ -117,9 +117,14 @@ jobs:
       - name: apply check
         run: |
           cd work/src
-          patch -p1 --dry-run < ../../work/fix.patch
-          patch -p1 < ../../work/fix.patch
-          sed -n '/static int create_strip_zones/,/conf->devlist/p' drivers/md/raid0.c | tail -45
+          git init -q
+          git config user.email base@example.com
+          git config user.name base
+          git add -A
+          git commit -qm base
+          git am ../../work/fix.patch
+          git log --oneline -3
+          grep -n 'kvcalloc\|kvzalloc\|cnt = 0\|too few disks' drivers/md/raid0.c | head -10
       - name: checkpatch
         run: |
           cd work/src
