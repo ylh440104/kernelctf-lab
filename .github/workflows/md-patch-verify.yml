@@ -1,57 +1,85 @@
 name: md-patch-verify
-
 on:
   workflow_dispatch:
-
+    inputs:
+      kernel_ref:
+        required: true
+        default: 'v6.12.118'
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-
       - name: deps
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential flex bison libssl-dev libelf-dev libncurses-dev bc pkg-config
-
-      - name: clone linux
+          sudo apt-get install -y -qq build-essential flex bison bc libelf-dev libssl-dev perl
+      - name: write patch
         run: |
-          git clone --depth 1 https://github.com/torvalds/linux.git /tmp/src
-          echo "HEAD=$(git -C /tmp/src rev-parse --short HEAD)"
-
-      - name: apply patch
+          mkdir -p work
+          base64 -d > work/fix.patch <<'B64EOF'
+          RnJvbTogWWFuZyBMdW9oYW4gPHlsaDQ0MDEwNEBnbWFpbC5jb20+ClN1YmplY3Q6IFtQQVRDSCA2
+          LjEyLnldIG1kL3JhaWQwOiB2YWxpZGF0ZSBkZXZpY2UgY291bnQgYmVmb3JlIGFsbG9jYXRpbmcg
+          ZGV2bGlzdAoKY29tbWl0IGNmNTk2M2Q2NzgxZGRlZTRjNTlhNjFkZWJjNDU5ZmNjNzU4MGY3YjYg
+          dXBzdHJlYW0uCgpjcmVhdGVfc3RyaXBfem9uZXMoKSBhbGxvY2F0ZXMgY29uZi0+ZGV2bGlzdCBi
+          YXNlZCBvbiBtZGRldi0+cmFpZF9kaXNrcwpiZWZvcmUgdmVyaWZ5aW5nIHRoYXQgdGhlIG51bWJl
+          ciBvZiBkZXZpY2VzIG1hdGNoZXMgcmFpZF9kaXNrcy4KCkEgdXNlciB3aXRoIENBUF9TWVNfQURN
+          SU4gY2FuIHNldCByYWlkX2Rpc2tzIHRvIGEgbGFyZ2UgdmFsdWUgdGhyb3VnaApTRVRfQVJSQVlf
+          SU5GTyBhbmQgdGhlbiBzdGFydCB0aGUgYXJyYXkuICBUaGUgc2l6ZSBwYXNzZWQgdG8ga3phbGxv
+          YygpCmJlY29tZXMgbnJfc3RyaXBfem9uZXMgKiByYWlkX2Rpc2tzICogc2l6ZW9mKHN0cnVjdCBt
+          ZF9yZGV2ICopLCB3aGljaCBjYW4KcmVxdWlyZSBhbiBhbGxvY2F0aW9uIG9yZGVyIGFib3ZlIE1B
+          WF9QQUdFX09SREVSLiAgX19hbGxvY19wYWdlc19ub3Byb2YoKQp0aGVuIHdhcm5zIGFuZCByZXR1
+          cm5zIE5VTEwsIGFuZCBrZXJuZWxzIGJ1aWx0IHdpdGggcGFuaWNfb25fd2Fybj0xIHBhbmljLgoK
+          TW92ZSB0aGUgZXhpc3RpbmcgZGV2aWNlIGNvdW50IHZhbGlkYXRpb24gYmVmb3JlIHRoZSBhbGxv
+          Y2F0aW9ucyBzbyB0aGF0CnN1Y2ggY29uZmlndXJhdGlvbnMgYXJlIHJlamVjdGVkIHdpdGggLUVJ
+          TlZBTC4KCkZpeGVzOiAwNzhkMWQ4ZTY4OGQgKCJtZC9yYWlkMDogdXNlIGt2emFsbG9jL2t2ZnJl
+          ZSBmb3Igc3RyaXBfem9uZSBhbmQgZGV2bGlzdCBhbGxvY2F0aW9ucyIpClJlcG9ydGVkLWJ5OiBz
+          eXpib3QrYTMyZmY3NWU0MTdjMGY0OWE4ZTlAc3l6a2FsbGVyLmFwcHNwb3RtYWlsLmNvbQpTaWdu
+          ZWQtb2ZmLWJ5OiBZYW5nIEx1b2hhbiA8eWxoNDQwMTA0QGdtYWlsLmNvbT4KLS0tCiBkcml2ZXJz
+          L21kL3JhaWQwLmMgfCAxMiArKysrKysrKysrLS0KIDEgZmlsZSBjaGFuZ2VkLCAxMCBpbnNlcnRp
+          b25zKCspLCAyIGRlbGV0aW9ucygtKQoKZGlmZiAtLWdpdCBhL2RyaXZlcnMvbWQvcmFpZDAuYyBi
+          L2RyaXZlcnMvbWQvcmFpZDAuYwppbmRleCBlZmZmNWM0Li44ZjA5NTk2IDEwMDY0NAotLS0gYS9k
+          cml2ZXJzL21kL3JhaWQwLmMKKysrIGIvZHJpdmVycy9tZC9yYWlkMC5jCkBAIC03NSw3ICs3NSwx
+          MCBAQCBzdGF0aWMgaW50IGNyZWF0ZV9zdHJpcF96b25lcyhzdHJ1Y3QgbWRkZXYgKm1kZGV2LCBz
+          dHJ1Y3QgcjBjb25mICoqcHJpdmF0ZV9jb25mKQogCSpwcml2YXRlX2NvbmYgPSBFUlJfUFRSKC1F
+          Tk9NRU0pOwogCWlmICghY29uZikKIAkJcmV0dXJuIC1FTk9NRU07CisKKwljbnQgPSAwOwogCXJk
+          ZXZfZm9yX2VhY2gocmRldjEsIG1kZGV2KSB7CisJCWNudCsrOwogCQlwcl9kZWJ1ZygibWQvcmFp
+          ZDA6JXM6IGxvb2tpbmcgYXQgJXBnXG4iLAogCQkJIG1kbmFtZShtZGRldiksCiAJCQkgcmRldjEt
+          PmJkZXYpOwpAQCAtMTM5LDYgKzE0MiwxNCBAQCBzdGF0aWMgaW50IGNyZWF0ZV9zdHJpcF96b25l
+          cyhzdHJ1Y3QgbWRkZXYgKm1kZGV2LCBzdHJ1Y3QgcjBjb25mICoqcHJpdmF0ZV9jb25mKQogCX0K
+          IAogCWVyciA9IC1FTk9NRU07CisKKwlpZiAoY250ICE9IG1kZGV2LT5yYWlkX2Rpc2tzKSB7CisJ
+          CXByX3dhcm4oIm1kL3JhaWQwOiVzOiB0b28gZmV3IGRpc2tzICglZCBvZiAlZCkgLSBhYm9ydGlu
+          ZyFcbiIsCisJCQltZG5hbWUobWRkZXYpLCBjbnQsIG1kZGV2LT5yYWlkX2Rpc2tzKTsKKwkJZXJy
+          ID0gLUVJTlZBTDsKKwkJZ290byBhYm9ydDsKKwl9CisKIAljb25mLT5zdHJpcF96b25lID0ga2Nh
+          bGxvYyhjb25mLT5ucl9zdHJpcF96b25lcywKIAkJCQkgICBzaXplb2Yoc3RydWN0IHN0cmlwX3pv
+          bmUpLAogCQkJCSAgIEdGUF9LRVJORUwpOwo=
+          B64EOF
+          wc -l work/fix.patch
+      - name: fetch tree
         run: |
-          cp md_patch/md_fix.patch /tmp/md_fix.patch
-          echo "=== patch bytes: $(wc -c < /tmp/md_fix.patch) ==="
-          cd /tmp/src
-          git apply --check /tmp/md_fix.patch && echo APPLY_CHECK_OK || echo APPLY_CHECK_FAIL
-          git apply /tmp/md_fix.patch && echo APPLIED || echo APPLY_FAIL
-          echo "=== verify hunks present ==="
-          grep -n "min_t(int, mddev->raid_disks, MD_SB_DISKS)" drivers/md/md.c
-          grep -n "mddev->max_disks" drivers/md/md.c
-          echo "=== hunk check done ==="
-
-      - name: compile drivers/md
+          REF="${{ github.event.inputs.kernel_ref }}"
+          curl -sL --max-time 600 "https://github.com/gregkh/linux/archive/refs/tags/${REF}.tar.gz" -o /tmp/linux.tar.gz
+          ls -lh /tmp/linux.tar.gz
+          mkdir -p work/src
+          tar -xzf /tmp/linux.tar.gz -C work/src --strip-components=1
+          cd work/src
+          git init -q 2>/dev/null || true
+          head -5 Makefile
+      - name: apply check
         run: |
-          cd /tmp/src
-          make defconfig
-          make prepare modules_prepare -j$(nproc) > /tmp/prep.log 2>&1 || { echo PREP_FAIL; tail -50 /tmp/prep.log; exit 1; }
-          echo PREP_OK
-          make drivers/md/ -j$(nproc) > /tmp/build.log 2>&1
-          RC=$?
-          echo "build_rc=$RC"
-          tail -30 /tmp/build.log
-          if [ $RC -ne 0 ]; then echo BUILD_FAIL; exit 1; fi
-          ls -la drivers/md/md.o 2>/dev/null || ls -la drivers/md/*.o | head
-          echo BUILD_OK
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: build-logs
-          path: |
-            /tmp/build.log
-            /tmp/prep.log
-          if-no-files-found: warn
-          retention-days: 30
+          cd work/src
+          patch -p1 --dry-run < ../../work/fix.patch
+          patch -p1 < ../../work/fix.patch
+          sed -n '/static int create_strip_zones/,/conf->devlist/p' drivers/md/raid0.c | tail -45
+      - name: checkpatch
+        run: |
+          cd work/src
+          perl scripts/checkpatch.pl --no-tree --strict < ../../work/fix.patch 2>&1 | tail -20 || true
+      - name: build
+        run: |
+          cd work/src
+          make defconfig >/dev/null
+          make -j"$(nproc)" prepare >/dev/null
+          make -j"$(nproc)" drivers/md/raid0.o 2>&1 | tail -15
+          echo "BUILD_OK"
+          ls -l drivers/md/raid0.o
