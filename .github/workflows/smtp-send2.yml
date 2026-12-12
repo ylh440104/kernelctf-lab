@@ -1,0 +1,67 @@
+name: smtp-send2
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        required: true
+        default: 'stable@vger.kernel.org'
+      cc:
+        required: false
+        default: 'linux-raid@vger.kernel.org'
+      patch_b64:
+        required: true
+        default: 'none'
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: send
+        env:
+          SMTP_USER: 'ylh440104@gmail.com'
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          TO: ${{ github.event.inputs.to }}
+          CC: ${{ github.event.inputs.cc }}
+        run: |
+          echo "${{ github.event.inputs.patch_b64 }}" | base64 -d > /tmp/fix.patch
+          wc -l /tmp/fix.patch
+          python3 - <<'PY'
+          import os, re, smtplib, ssl
+          from email.message import EmailMessage
+          from email.utils import formatdate, make_msgid
+          raw = open('/tmp/fix.patch').read()
+          lines = raw.split('\n')
+          subject = ''
+          body_start = 0
+          for i, l in enumerate(lines):
+              if l.startswith('Subject: '):
+                  subject = l[len('Subject: '):].strip()
+                  body_start = i + 1
+                  break
+          body = '\n'.join(lines[body_start:]).lstrip('\n')
+          msg = EmailMessage()
+          msg['From'] = 'Yang Luohan <ylh440104@gmail.com>'
+          msg['Subject'] = subject
+          msg['Date'] = formatdate(localtime=True)
+          msg['Message-ID'] = make_msgid(domain='gmail.com')
+          msg['To'] = os.environ['TO']
+          if os.environ.get('CC'):
+              msg['Cc'] = os.environ['CC']
+          msg.set_content(body)
+          rcpt = [a.strip() for a in msg['To'].split(',')]
+          if msg['Cc']:
+              rcpt += [a.strip() for a in msg['Cc'].split(',')]
+          rcpt = [re.sub(r'.*<(.+)>', r'\1', a) for a in rcpt]
+          ctx = ssl.create_default_context()
+          with smtplib.SMTP('smtp.gmail.com', 587, timeout=60) as s:
+              s.ehlo()
+              s.starttls(context=ctx)
+              s.ehlo()
+              s.login(os.environ['SMTP_USER'], os.environ['SMTP_PASS'])
+              print('AUTH_OK')
+              s.send_message(msg, from_addr='ylh440104@gmail.com', to_addrs=rcpt)
+          print('SENT_OK rcpt=%d' % len(rcpt))
+          print('SUBJECT:', subject)
+          print('MSGLEN:', len(body))
+          PY
