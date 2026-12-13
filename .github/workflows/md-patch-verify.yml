@@ -106,28 +106,31 @@ jobs:
       - name: fetch tree
         run: |
           REF="${{ github.event.inputs.kernel_ref }}"
-          curl -sL --max-time 600 "https://github.com/gregkh/linux/archive/refs/tags/${REF}.tar.gz" -o /tmp/linux.tar.gz
+          curl -sL --max-time 900 "https://github.com/gregkh/linux/archive/refs/tags/${REF}.tar.gz" -o /tmp/linux.tar.gz
           ls -lh /tmp/linux.tar.gz
           mkdir -p work/src
           tar -xzf /tmp/linux.tar.gz -C work/src --strip-components=1
           cd work/src
-          git init -q 2>/dev/null || true
           head -5 Makefile
-      - name: apply check
+      - name: apply
         run: |
           cd work/src
-          patch -p1 --dry-run < ../../work/fix.patch
-          patch -p1 < ../../work/fix.patch
-          sed -n '/static int create_strip_zones/,/conf->devlist/p' drivers/md/raid0.c | tail -45
+          git init -q
+          git config user.email base@example.com
+          git config user.name base
+          git add -A
+          git commit -qm base
+          git am ../../work/fix.patch
+          git log --oneline -3
       - name: checkpatch
         run: |
           cd work/src
-          perl scripts/checkpatch.pl --no-tree --strict < ../../work/fix.patch 2>&1 | tail -20 || true
+          perl scripts/checkpatch.pl --no-tree --strict < ../../work/fix.patch 2>&1 | tail -15 || true
       - name: build
         run: |
           cd work/src
           make defconfig >/dev/null
           make -j"$(nproc)" prepare >/dev/null
-          make -j"$(nproc)" drivers/md/raid0.o 2>&1 | tail -15
-          echo "BUILD_OK"
+          make -j"$(nproc)" drivers/md/raid0.o 2>&1 | tail -10
+          echo BUILD_OK
           ls -l drivers/md/raid0.o
