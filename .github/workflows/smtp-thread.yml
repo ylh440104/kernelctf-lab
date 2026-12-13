@@ -1,0 +1,75 @@
+name: smtp-thread
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        required: true
+        default: 'stable@vger.kernel.org'
+      cc:
+        required: false
+        default: 'linux-raid@vger.kernel.org'
+      subject:
+        required: true
+        default: 'cover'
+      msgid:
+        required: true
+        default: '<x@y>'
+      refs:
+        required: false
+        default: ''
+      body_b64:
+        required: true
+        default: 'none'
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: send
+        env:
+          SMTP_USER: 'ylh440104@gmail.com'
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          TO: ${{ github.event.inputs.to }}
+          CC: ${{ github.event.inputs.cc }}
+          SUBJ: ${{ github.event.inputs.subject }}
+          MSGID: ${{ github.event.inputs.msgid }}
+          REFS: ${{ github.event.inputs.refs }}
+        run: |
+          echo "${{ github.event.inputs.body_b64 }}" | base64 -d > /tmp/body.txt
+          wc -c /tmp/body.txt
+          python3 - <<'PY'
+          import os, re, smtplib, ssl
+          from email.message import EmailMessage
+          from email.utils import formatdate
+
+          body = open('/tmp/body.txt', encoding='utf8').read()
+          msg = EmailMessage()
+          msg['From'] = 'Yang Luohan <ylh440104@gmail.com>'
+          msg['Subject'] = os.environ['SUBJ']
+          msg['Date'] = formatdate(localtime=True)
+          msg['Message-ID'] = os.environ['MSGID']
+          if os.environ.get('REFS'):
+              msg['In-Reply-To'] = os.environ['REFS']
+              msg['References'] = os.environ['REFS']
+          msg['To'] = os.environ['TO']
+          if os.environ.get('CC'):
+              msg['Cc'] = os.environ['CC']
+          msg.set_content(body)
+          rcpt = [a.strip() for a in msg['To'].split(',')]
+          if msg['Cc']:
+              rcpt += [a.strip() for a in msg['Cc'].split(',')]
+          rcpt = [re.sub(r'.*<(.+)>', r'\1', a) for a in rcpt]
+          ctx = ssl.create_default_context()
+          with smtplib.SMTP('smtp.gmail.com', 587, timeout=60) as s:
+              s.ehlo()
+              s.starttls(context=ctx)
+              s.ehlo()
+              s.login(os.environ['SMTP_USER'], os.environ['SMTP_PASS'])
+              print('AUTH_OK')
+              s.send_message(msg, from_addr='ylh440104@gmail.com', to_addrs=rcpt)
+          print('SENT_OK rcpt=%d' % len(rcpt))
+          print('SUBJECT:', msg['Subject'])
+          print('MSGID:', msg['Message-ID'])
+          print('MSGLEN:', len(body))
+          PY
