@@ -2,19 +2,83 @@ name: imap-search
 on:
   workflow_dispatch:
     inputs:
-      query:
+      keyword:
         required: true
-        default: 'ncsi'
+        default: 'raid0'
+      days:
+        required: true
+        default: '14'
 jobs:
-  search:
+  read:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: search
+      - name: fetch
         env:
           SMTP_USER: 'ylh440104@gmail.com'
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          Q: ${{ inputs.query }}
+          KEYWORD: ${{ github.event.inputs.keyword }}
         run: |
-          echo 'aW1wb3J0IGVtYWlsCmltcG9ydCBpbWFwbGliCmltcG9ydCBvcwpmcm9tIGVtYWlsLmhlYWRlciBpbXBvcnQgZGVjb2RlX2hlYWRlcgoKdXNlciA9IG9zLmVudmlyb25bJ1NNVFBfVVNFUiddCnB3ZCA9IG9zLmVudmlyb25bJ1NNVFBfUEFTUyddCnEgPSBvcy5lbnZpcm9uWydRJ10KCgpkZWYgZGVjKHMpOgogICAgaWYgbm90IHM6CiAgICAgICAgcmV0dXJuICcnCiAgICBvdXQgPSBbXQogICAgZm9yIHR4dCwgZW5jIGluIGRlY29kZV9oZWFkZXIocyk6CiAgICAgICAgaWYgaXNpbnN0YW5jZSh0eHQsIGJ5dGVzKToKICAgICAgICAgICAgb3V0LmFwcGVuZCh0eHQuZGVjb2RlKGVuYyBvciAndXRmLTgnLCAncmVwbGFjZScpKQogICAgICAgIGVsc2U6CiAgICAgICAgICAgIG91dC5hcHBlbmQodHh0KQogICAgcmV0dXJuICcnLmpvaW4ob3V0KQoKCk0gPSBpbWFwbGliLklNQVA0X1NTTCgnaW1hcC5nbWFpbC5jb20nKQpNLmxvZ2luKHVzZXIsIHB3ZCkKcHJpbnQoJ0lNQVBfTE9HSU5fT0snLCBmbHVzaD1UcnVlKQoKZm9yIGJveCBpbiBbJ0lOQk9YJywgJyJbR21haWxdL0FsbCBNYWlsIiddOgogICAgdHlwLCBfID0gTS5zZWxlY3QoYm94LCByZWFkb25seT1UcnVlKQogICAgaWYgdHlwICE9ICdPSyc6CiAgICAgICAgcHJpbnQoJ1NFTEVDVF9GQUlMJywgYm94LCBmbHVzaD1UcnVlKQogICAgICAgIGNvbnRpbnVlCiAgICB0eXAsIGRhdGEgPSBNLnNlYXJjaChOb25lLCAnKFRFWFQgIiVzIiknICUgcSkKICAgIGlkcyA9IGRhdGFbMF0uc3BsaXQoKQogICAgcHJpbnQoJ0JPWD0lcyBNQVRDSEVTPSVkJyAlIChib3gsIGxlbihpZHMpKSwgZmx1c2g9VHJ1ZSkKICAgIGZvciBpIGluIGlkc1stMjU6XToKICAgICAgICB0eXAsIGQgPSBNLmZldGNoKGksICcoQk9EWS5QRUVLW0hFQURFUi5GSUVMRFMgKEZST00gU1VCSkVDVCBEQVRFIE1FU1NBR0UtSUQpXSknKQogICAgICAgIGlmIHR5cCAhPSAnT0snOgogICAgICAgICAgICBjb250aW51ZQogICAgICAgIG1zZyA9IGVtYWlsLm1lc3NhZ2VfZnJvbV9ieXRlcyhkWzBdWzFdKQogICAgICAgIHByaW50KCc9JyAqIDYwLCBmbHVzaD1UcnVlKQogICAgICAgIHByaW50KCdGUk9NOicsIGRlYyhtc2cuZ2V0KCdGcm9tJykpLCBmbHVzaD1UcnVlKQogICAgICAgIHByaW50KCdTVUJKRUNUOicsIGRlYyhtc2cuZ2V0KCdTdWJqZWN0JykpLCBmbHVzaD1UcnVlKQogICAgICAgIHByaW50KCdEQVRFOicsIG1zZy5nZXQoJ0RhdGUnKSwgZmx1c2g9VHJ1ZSkKICAgICAgICBwcmludCgnTVNHSUQ6JywgbXNnLmdldCgnTWVzc2FnZS1JRCcpLCBmbHVzaD1UcnVlKQoKTS5sb2dvdXQoKQ==' | base64 -d > /tmp/s.py
-          python3 /tmp/s.py
+          python3 - <<'PY'
+          import email, imaplib, os, re, time
+          from email.header import decode_header
+
+          def dec(s):
+              if not s:
+                  return ''
+              parts = decode_header(s)
+              out = []
+              for txt, enc in parts:
+                  if isinstance(txt, bytes):
+                      try:
+                          out.append(txt.decode(enc or 'utf-8', 'replace'))
+                      except Exception:
+                          out.append(txt.decode('utf-8', 'replace'))
+                  else:
+                      out.append(txt)
+              return ''.join(out)
+
+          def body_text(msg):
+              if msg.is_multipart():
+                  for part in msg.walk():
+                      if part.get_content_type() == 'text/plain':
+                          payload = part.get_payload(decode=True)
+                          if payload:
+                              cs = part.get_content_charset() or 'utf-8'
+                              return payload.decode(cs, 'replace')
+                  return ''
+              payload = msg.get_payload(decode=True)
+              if payload:
+                  cs = msg.get_content_charset() or 'utf-8'
+                  return payload.decode(cs, 'replace')
+              return ''
+
+          kw = os.environ['KEYWORD'].lower()
+          M = imaplib.IMAP4_SSL('imap.gmail.com', 993)
+          M.login(os.environ['SMTP_USER'], os.environ['SMTP_PASS'])
+          print('IMAP_LOGIN_OK')
+          M.select('INBOX')
+          typ, data = M.search(None, 'ALL')
+          ids = data[0].split()
+          print('TOTAL=%d' % len(ids))
+          hits = 0
+          for i in ids[-250:]:
+              typ, d = M.fetch(i, '(RFC822)')
+              if typ != 'OK':
+                  continue
+              msg = email.message_from_bytes(d[0][1])
+              frm = dec(msg.get('From'))
+              subj = dec(msg.get('Subject'))
+              if kw not in subj.lower():
+                  continue
+              hits += 1
+              print('=' * 60)
+              print('IDX:', i.decode())
+              print('FROM:', frm)
+              print('SUBJECT:', subj.replace('\n', ' '))
+              print('DATE:', msg.get('Date', ''))
+              print('-' * 60)
+              print(body_text(msg)[:3000])
+          print('HITS=%d' % hits)
+          M.logout()
+          PY
