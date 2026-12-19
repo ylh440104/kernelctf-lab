@@ -58,7 +58,7 @@ jobs:
           M.login(os.environ['SMTP_USER'], os.environ['SMTP_PASS'])
           print('IMAP_LOGIN_OK')
           M.select('"[Gmail]/All Mail"', readonly=True)
-          typ, data = M.search(None, 'SUBJECT', '"%s"' % kw)
+          typ, data = M.search(None, 'TEXT', '"%s"' % kw)
           ids = data[0].split() if data and data[0] else []
           print('HITS=%d' % len(ids))
           for i in ids[-40:]:
