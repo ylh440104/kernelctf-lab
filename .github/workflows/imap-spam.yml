@@ -1,0 +1,41 @@
+name: imap-spam
+on:
+  workflow_dispatch:
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: go
+        env:
+          SMTP_USER: 'ylh440104@gmail.com'
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+        run: |
+          python3 - <<'PY'
+          import email, imaplib, os
+          from email.header import decode_header
+          def dec(s):
+              if not s: return ''
+              out=[]
+              for t,e in decode_header(s):
+                  out.append(t.decode(e or 'utf-8','replace') if isinstance(t,bytes) else t)
+              return ''.join(out)
+          M=imaplib.IMAP4_SSL('imap.gmail.com',993)
+          M.login(os.environ['SMTP_USER'],os.environ['SMTP_PASS'])
+          print('LOGIN_OK')
+          for box in ['"[Gmail]/Spam"','"[Gmail]/Trash"','"[Gmail]/Sent Mail"']:
+              try:
+                  M.select(box,readonly=True)
+                  typ,data=M.search(None,'SUBJECT','"raid0"')
+                  ids=data[0].split() if data and data[0] else []
+                  print('FOLDER',box,'HITS',len(ids))
+                  for i in ids[-20:]:
+                      typ,d=M.fetch(i,'(RFC822)')
+                      if typ!='OK': continue
+                      msg=email.message_from_bytes(d[0][1])
+                      print(' ',i.decode(),'|',dec(msg.get('From'))[:40],'|',dec(msg.get('Subject')).replace(chr(10),' ')[:90])
+              except Exception as e:
+                  print('ERR',box,type(e).__name__,e)
+          M.logout()
+          
+          PY
