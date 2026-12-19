@@ -20,7 +20,7 @@ jobs:
           KEYWORD: ${{ github.event.inputs.keyword }}
         run: |
           python3 - <<'PY'
-          import email, imaplib, os, re, time
+          import email, imaplib, os
           from email.header import decode_header
 
           def dec(s):
@@ -53,32 +53,25 @@ jobs:
                   return payload.decode(cs, 'replace')
               return ''
 
-          kw = os.environ['KEYWORD'].lower()
+          kw = os.environ['KEYWORD']
           M = imaplib.IMAP4_SSL('imap.gmail.com', 993)
           M.login(os.environ['SMTP_USER'], os.environ['SMTP_PASS'])
           print('IMAP_LOGIN_OK')
-          M.select('INBOX')
-          typ, data = M.search(None, 'ALL')
-          ids = data[0].split()
-          print('TOTAL=%d' % len(ids))
-          hits = 0
-          for i in ids[-250:]:
+          M.select('"[Gmail]/All Mail"', readonly=True)
+          typ, data = M.search(None, 'SUBJECT', '"%s"' % kw)
+          ids = data[0].split() if data and data[0] else []
+          print('HITS=%d' % len(ids))
+          for i in ids[-40:]:
               typ, d = M.fetch(i, '(RFC822)')
               if typ != 'OK':
                   continue
               msg = email.message_from_bytes(d[0][1])
-              frm = dec(msg.get('From'))
-              subj = dec(msg.get('Subject'))
-              if kw not in subj.lower():
-                  continue
-              hits += 1
               print('=' * 60)
               print('IDX:', i.decode())
-              print('FROM:', frm)
-              print('SUBJECT:', subj.replace('\n', ' '))
+              print('FROM:', dec(msg.get('From')))
+              print('SUBJECT:', dec(msg.get('Subject')).replace('\n', ' '))
               print('DATE:', msg.get('Date', ''))
               print('-' * 60)
-              print(body_text(msg)[:3000])
-          print('HITS=%d' % hits)
+              print(body_text(msg)[:3500])
           M.logout()
           PY
