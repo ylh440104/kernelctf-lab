@@ -1,0 +1,51 @@
+name: imap-spam-list
+on:
+  workflow_dispatch:
+    inputs:
+      body:
+        required: true
+        default: '0'
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: scan
+        env:
+          SMTP_USER: 'ylh440104@gmail.com'
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          WITHBODY: ${{ inputs.body }}
+        run: |
+          python3 - <<'PY'
+          import email,imaplib,os
+          from email.header import decode_header
+          def dec(s):
+              if not s: return ''
+              return ''.join(t.decode(e or 'utf-8','replace') if isinstance(t,bytes) else t for t,e in decode_header(s))
+          def body_text(msg):
+              if msg.is_multipart():
+                  for part in msg.walk():
+                      if part.get_content_type()=='text/plain':
+                          p=part.get_payload(decode=True)
+                          if p: return p.decode(part.get_content_charset() or 'utf-8','replace')
+                  return ''
+              p=msg.get_payload(decode=True)
+              return p.decode(msg.get_content_charset() or 'utf-8','replace') if p else ''
+          M=imaplib.IMAP4_SSL('imap.gmail.com',993)
+          M.login(os.environ['SMTP_USER'],os.environ['SMTP_PASS'])
+          print('LOGIN_OK',flush=True)
+          M.select('"[Gmail]/Spam"',readonly=True)
+          typ,data=M.search(None,'ALL')
+          ids=data[0].split() if data and data[0] else []
+          print('SPAM_TOTAL',len(ids),flush=True)
+          for i in ids[-60:]:
+              typ,d=M.fetch(i,'(RFC822)')
+              if typ!='OK': continue
+              msg=email.message_from_bytes(d[0][1])
+              print('IDX',i.decode(),'|',dec(msg.get('From')),'|',dec(msg.get('Subject')).replace('\n',' '),'|',msg.get('Date'),flush=True)
+              if os.environ.get('WITHBODY')=='1':
+                  print('---BODY---',flush=True)
+                  print(body_text(msg)[:2500],flush=True)
+                  print('---END---',flush=True)
+          M.logout()
+          PY
