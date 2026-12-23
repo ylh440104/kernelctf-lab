@@ -2,40 +2,14 @@ name: imap-spam
 on:
   workflow_dispatch:
 jobs:
-  read:
+  spam:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: go
+      - name: spam
         env:
           SMTP_USER: 'ylh440104@gmail.com'
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
         run: |
-          python3 - <<'PY'
-          import email, imaplib, os
-          from email.header import decode_header
-          def dec(s):
-              if not s: return ''
-              out=[]
-              for t,e in decode_header(s):
-                  out.append(t.decode(e or 'utf-8','replace') if isinstance(t,bytes) else t)
-              return ''.join(out)
-          M=imaplib.IMAP4_SSL('imap.gmail.com',993)
-          M.login(os.environ['SMTP_USER'],os.environ['SMTP_PASS'])
-          print('LOGIN_OK')
-          for box in ['"[Gmail]/Spam"','"[Gmail]/Trash"','"[Gmail]/Sent Mail"']:
-              try:
-                  M.select(box,readonly=True)
-                  typ,data=M.search(None,'SUBJECT','"raid0"')
-                  ids=data[0].split() if data and data[0] else []
-                  print('FOLDER',box,'HITS',len(ids))
-                  for i in ids[-20:]:
-                      typ,d=M.fetch(i,'(RFC822)')
-                      if typ!='OK': continue
-                      msg=email.message_from_bytes(d[0][1])
-                      print(' ',i.decode(),'|',dec(msg.get('From'))[:40],'|',dec(msg.get('Subject')).replace(chr(10),' ')[:90])
-              except Exception as e:
-                  print('ERR',box,type(e).__name__,e)
-          M.logout()
-          
-          PY
+          echo 'aW1wb3J0IGVtYWlsCmltcG9ydCBpbWFwbGliCmltcG9ydCBvcwpmcm9tIGVtYWlsLmhlYWRlciBpbXBvcnQgZGVjb2RlX2hlYWRlcgoKdXNlciA9IG9zLmVudmlyb25bJ1NNVFBfVVNFUiddCnB3ZCA9IG9zLmVudmlyb25bJ1NNVFBfUEFTUyddCgoKZGVmIGRlYyhzKToKICAgIGlmIG5vdCBzOgogICAgICAgIHJldHVybiAnJwogICAgb3V0ID0gW10KICAgIGZvciB0eHQsIGVuYyBpbiBkZWNvZGVfaGVhZGVyKHMpOgogICAgICAgIGlmIGlzaW5zdGFuY2UodHh0LCBieXRlcyk6CiAgICAgICAgICAgIG91dC5hcHBlbmQodHh0LmRlY29kZShlbmMgb3IgJ3V0Zi04JywgJ3JlcGxhY2UnKSkKICAgICAgICBlbHNlOgogICAgICAgICAgICBvdXQuYXBwZW5kKHR4dCkKICAgIHJldHVybiAnJy5qb2luKG91dCkKCgpNID0gaW1hcGxpYi5JTUFQNF9TU0woJ2ltYXAuZ21haWwuY29tJykKTS5sb2dpbih1c2VyLCBwd2QpCnByaW50KCdJTUFQX0xPR0lOX09LJywgZmx1c2g9VHJ1ZSkKCnR5cCwgXyA9IE0uc2VsZWN0KCciW0dtYWlsXS9TcGFtIicsIHJlYWRvbmx5PVRydWUpCnByaW50KCdTRUxFQ1QnLCB0eXAsIGZsdXNoPVRydWUpCnR5cCwgZGF0YSA9IE0uc2VhcmNoKE5vbmUsICdBTEwnKQppZHMgPSBkYXRhWzBdLnNwbGl0KCkKcHJpbnQoJ1NQQU1fVE9UQUwnLCBsZW4oaWRzKSwgZmx1c2g9VHJ1ZSkKZm9yIGkgaW4gaWRzWy00MDpdOgogICAgdHlwLCBkID0gTS5mZXRjaChpLCAnKEJPRFkuUEVFS1tIRUFERVIuRklFTERTIChGUk9NIFNVQkpFQ1QgREFURSBNRVNTQUdFLUlEKV0pJykKICAgIGlmIHR5cCAhPSAnT0snIG9yIGRbMF0gaXMgTm9uZToKICAgICAgICBjb250aW51ZQogICAgbXNnID0gZW1haWwubWVzc2FnZV9mcm9tX2J5dGVzKGRbMF1bMV0pCiAgICBwcmludCgnREFURTonLCBtc2cuZ2V0KCdEYXRlJyksIGZsdXNoPVRydWUpCiAgICBwcmludCgnRlJPTTonLCBkZWMobXNnLmdldCgnRnJvbScpKSwgZmx1c2g9VHJ1ZSkKICAgIHByaW50KCdTVUJKRUNUOicsIGRlYyhtc2cuZ2V0KCdTdWJqZWN0JykpLnJlcGxhY2UoJ1xuJywgJyAnKSwgZmx1c2g9VHJ1ZSkKICAgIHByaW50KCdNU0dJRDonLCBtc2cuZ2V0KCdNZXNzYWdlLUlEJyksIGZsdXNoPVRydWUpCiAgICBwcmludCgnLS0tJywgZmx1c2g9VHJ1ZSkKTS5sb2dvdXQoKQ==' | base64 -d > /tmp/s.py
+          python3 /tmp/s.py
