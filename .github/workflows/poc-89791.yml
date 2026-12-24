@@ -1,0 +1,102 @@
+name: poc-89791
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        required: true
+        default: 'hardened-v1-7.2-rc5'
+      memory:
+        required: true
+        default: '5G'
+      cpu_flags:
+        required: true
+        default: 'host,-la57'
+      mode:
+        required: true
+        default: 'pte 50 20 0'
+      timeout_sec:
+        required: true
+        default: '240'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils e2fsprogs cpio gzip gcc libc6-dev
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: fetch kernel
+        env:
+          REL: ${{ inputs.release }}
+        run: |
+          mkdir -p out
+          python3 - <<'PY'
+          import os,urllib.request
+          rel=os.environ['REL']
+          base='https://storage.googleapis.com/kernelctf-build/releases/%s/'%rel
+          for f in ['bzImage','.config']:
+              d=urllib.request.urlopen(base+f,timeout=120).read()
+              open('out/'+('config' if f=='.config' else f),'wb').write(d)
+              print(f,len(d))
+          PY
+      - name: build rootfs
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          rm -rf rootfs initramfs.cpio.gz data.img
+          mkdir -p rootfs/dev rootfs/proc rootfs/sys rootfs/data rootfs/etc
+          printf 'root:x:0:0:root:/root:/bin/false
+lab:x:1000:1000:lab:/home/lab:/bin/false
+' > rootfs/etc/passwd
+          chmod 0644 rootfs/etc/passwd
+          printf 'root:*:19000:0:99999:7:::
+lab:*:19000:0:99999:7:::
+' > rootfs/etc/shadow
+          chmod 0400 rootfs/etc/shadow
+          gcc -static -O2 -Wall -Wextra -o rootfs/init poc/cve-2026-89791/guest_init.c
+          gcc -static -O2 -Wall -Wextra -o rootfs/pte_client poc/cve-2026-89791/pte_client.c
+          strip rootfs/init rootfs/pte_client
+          chmod 0755 rootfs/init rootfs/pte_client
+          printf '%s
+' "$MODE" > rootfs/mode
+          (cd rootfs && find . -print0 | cpio --null -o --format=newc --owner=0:0 2>/dev/null | gzip -9 > ../initramfs.cpio.gz)
+          truncate -s 32M data.img
+          mkfs.ext4 -q -F data.img
+          ls -l initramfs.cpio.gz data.img
+      - name: run qemu
+        env:
+          MEM: ${{ inputs.memory }}
+          CPU: ${{ inputs.cpu_flags }}
+          TMO: ${{ inputs.timeout_sec }}
+        run: |
+          set +e
+          timeout --foreground -s KILL "$TMO" qemu-system-x86_64             -machine pc,accel=kvm -cpu "$CPU" -smp 2 -m "$MEM"             -nodefaults -no-user-config -nic none -display none -no-reboot             -kernel out/bzImage -initrd initramfs.cpio.gz             -drive file=data.img,if=virtio,format=raw             -append 'console=ttyS0 rdinit=/init panic=1 oops=panic'             -serial file:serial.log &
+          PID=$!
+          for i in $(seq 1 "$TMO"); do
+            if grep -qE '^(GUEST_CLIENT:|Kernel panic|BUG: KASAN)' serial.log 2>/dev/null; then break; fi
+            if ! kill -0 $PID 2>/dev/null; then break; fi
+            sleep 1
+          done
+          sleep 3
+          kill -TERM $PID 2>/dev/null || true
+          sleep 1
+          kill -KILL $PID 2>/dev/null || true
+          wait $PID 2>/dev/null || true
+          echo '=== KEY LINES ==='
+          grep -aE 'GUEST_UNAME|CLIENT_SELECTION|POC_|PTE_|RACE_|PRIVILEGE|ROOT_ONLY|Kernel panic|BUG: KASAN|WARNING:|refcount_t' serial.log | tail -80 || true
+          echo '=== TAIL ==='
+          tail -30 serial.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: poc-89791-serial
+          path: serial.log
+          if-no-files-found: warn
