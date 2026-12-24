@@ -38,35 +38,23 @@ jobs:
           REL: ${{ inputs.release }}
         run: |
           mkdir -p out
-          python3 - <<'PY'
-          import os,urllib.request
-          rel=os.environ['REL']
-          base='https://storage.googleapis.com/kernelctf-build/releases/%s/'%rel
-          for f in ['bzImage','.config']:
-              d=urllib.request.urlopen(base+f,timeout=120).read()
-              open('out/'+('config' if f=='.config' else f),'wb').write(d)
-              print(f,len(d))
-          PY
+          python3 -c "import os,urllib.request; rel=os.environ['REL']; base='https://storage.googleapis.com/kernelctf-build/releases/'+rel+'/'; [open('out/'+n,'wb').write(urllib.request.urlopen(base+f,timeout=120).read()) for f,n in [('bzImage','bzImage'),('.config','config')]]"
+          ls -lh out
       - name: build rootfs
         env:
           MODE: ${{ inputs.mode }}
         run: |
           rm -rf rootfs initramfs.cpio.gz data.img
           mkdir -p rootfs/dev rootfs/proc rootfs/sys rootfs/data rootfs/etc
-          printf 'root:x:0:0:root:/root:/bin/false
-lab:x:1000:1000:lab:/home/lab:/bin/false
-' > rootfs/etc/passwd
+          printf 'root:x:0:0:root:/root:/bin/false\nlab:x:1000:1000:lab:/home/lab:/bin/false\n' > rootfs/etc/passwd
           chmod 0644 rootfs/etc/passwd
-          printf 'root:*:19000:0:99999:7:::
-lab:*:19000:0:99999:7:::
-' > rootfs/etc/shadow
+          printf 'root:*:19000:0:99999:7:::\nlab:*:19000:0:99999:7:::\n' > rootfs/etc/shadow
           chmod 0400 rootfs/etc/shadow
           gcc -static -O2 -Wall -Wextra -o rootfs/init poc/cve-2026-89791/guest_init.c
           gcc -static -O2 -Wall -Wextra -o rootfs/pte_client poc/cve-2026-89791/pte_client.c
           strip rootfs/init rootfs/pte_client
           chmod 0755 rootfs/init rootfs/pte_client
-          printf '%s
-' "$MODE" > rootfs/mode
+          printf '%s\n' "$MODE" > rootfs/mode
           (cd rootfs && find . -print0 | cpio --null -o --format=newc --owner=0:0 2>/dev/null | gzip -9 > ../initramfs.cpio.gz)
           truncate -s 32M data.img
           mkfs.ext4 -q -F data.img
@@ -78,7 +66,13 @@ lab:*:19000:0:99999:7:::
           TMO: ${{ inputs.timeout_sec }}
         run: |
           set +e
-          timeout --foreground -s KILL "$TMO" qemu-system-x86_64             -machine pc,accel=kvm -cpu "$CPU" -smp 2 -m "$MEM"             -nodefaults -no-user-config -nic none -display none -no-reboot             -kernel out/bzImage -initrd initramfs.cpio.gz             -drive file=data.img,if=virtio,format=raw             -append 'console=ttyS0 rdinit=/init panic=1 oops=panic'             -serial file:serial.log &
+          timeout --foreground -s KILL "$TMO" qemu-system-x86_64 \
+            -machine pc,accel=kvm -cpu "$CPU" -smp 2 -m "$MEM" \
+            -nodefaults -no-user-config -nic none -display none -no-reboot \
+            -kernel out/bzImage -initrd initramfs.cpio.gz \
+            -drive file=data.img,if=virtio,format=raw \
+            -append 'console=ttyS0 rdinit=/init panic=1 oops=panic' \
+            -serial file:serial.log &
           PID=$!
           for i in $(seq 1 "$TMO"); do
             if grep -qE '^(GUEST_CLIENT:|Kernel panic|BUG: KASAN)' serial.log 2>/dev/null; then break; fi
