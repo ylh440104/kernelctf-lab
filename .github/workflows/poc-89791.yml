@@ -13,14 +13,17 @@ on:
         default: 'host,-la57'
       mode:
         required: true
-        default: 'pte 50 20 0'
+        default: 'auto'
+      runs:
+        required: true
+        default: '1'
       timeout_sec:
         required: true
-        default: '240'
+        default: '45'
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: deps
@@ -44,53 +47,63 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
         run: |
-          rm -rf rootfs initramfs.cpio.gz data.img
+          rm -rf rootfs initramfs.cpio.gz
           mkdir -p rootfs/dev rootfs/proc rootfs/sys rootfs/data rootfs/etc
           printf 'root:x:0:0:root:/root:/bin/false\nlab:x:1000:1000:lab:/home/lab:/bin/false\n' > rootfs/etc/passwd
           chmod 0644 rootfs/etc/passwd
           printf 'root:*:19000:0:99999:7:::\nlab:*:19000:0:99999:7:::\n' > rootfs/etc/shadow
           chmod 0400 rootfs/etc/shadow
+          printf 'kernelCTF{local-test-89791}\n' > rootfs/flag
+          chmod 0400 rootfs/flag
           gcc -static -O2 -Wall -Wextra -o rootfs/init poc/cve-2026-89791/guest_init.c
           gcc -static -O2 -Wall -Wextra -o rootfs/pte_client poc/cve-2026-89791/pte_client.c
           strip rootfs/init rootfs/pte_client
           chmod 0755 rootfs/init rootfs/pte_client
-          printf '%s\n' "$MODE" > rootfs/mode
+          if [ "$MODE" != "auto" ]; then printf '%s\n' "$MODE" > rootfs/mode; fi
           (cd rootfs && find . -print0 | cpio --null -o --format=newc --owner=0:0 2>/dev/null | gzip -9 > ../initramfs.cpio.gz)
-          truncate -s 32M data.img
-          mkfs.ext4 -q -F data.img
-          ls -l initramfs.cpio.gz data.img
+          ls -l initramfs.cpio.gz
       - name: run qemu
         env:
           MEM: ${{ inputs.memory }}
           CPU: ${{ inputs.cpu_flags }}
           TMO: ${{ inputs.timeout_sec }}
+          RUNS: ${{ inputs.runs }}
         run: |
-          set +e
-          timeout --foreground -s KILL "$TMO" qemu-system-x86_64 \
-            -machine pc,accel=kvm -cpu "$CPU" -smp 2 -m "$MEM" \
-            -nodefaults -no-user-config -nic none -display none -no-reboot \
-            -kernel out/bzImage -initrd initramfs.cpio.gz \
-            -drive file=data.img,if=virtio,format=raw \
-            -append 'console=ttyS0 rdinit=/init panic=1 oops=panic' \
-            -serial file:serial.log &
-          PID=$!
-          for i in $(seq 1 "$TMO"); do
-            if grep -qE '^(GUEST_CLIENT:|Kernel panic|BUG: KASAN)' serial.log 2>/dev/null; then break; fi
-            if ! kill -0 $PID 2>/dev/null; then break; fi
+          PASS=0
+          FAIL=0
+          for r in $(seq 1 "$RUNS"); do
+            truncate -s 32M data$r.img
+            mkfs.ext4 -q -F data$r.img
+            timeout --foreground -s KILL "$TMO" qemu-system-x86_64 \
+              -machine pc,accel=kvm -cpu "$CPU" -smp 2 -m "$MEM" \
+              -nodefaults -no-user-config -nic none -display none -no-reboot \
+              -kernel out/bzImage -initrd initramfs.cpio.gz \
+              -drive file=data$r.img,if=virtio,format=raw \
+              -append 'console=ttyS0 rdinit=/init panic=1 oops=panic' \
+              -serial file:serial_$r.log &
+            PID=$!
+            for i in $(seq 1 "$TMO"); do
+              if grep -qE '^(GUEST_CLIENT:|Kernel panic|BUG: KASAN)' serial_$r.log 2>/dev/null; then break; fi
+              if ! kill -0 $PID 2>/dev/null; then break; fi
+              sleep 1
+            done
+            sleep 2
+            kill -TERM $PID 2>/dev/null || true
             sleep 1
+            kill -KILL $PID 2>/dev/null || true
+            wait $PID 2>/dev/null || true
+            echo "=== RUN $r ==="
+            grep -aE 'GUEST_UNAME|RACE_START|RACE_HIT|PTE_|PRIVILEGE_ID|ROOT_ONLY|kernelCTF|POC_RESULT|POC_ERROR|Kernel panic|BUG: KASAN' serial_$r.log | tail -20 || true
+            if grep -q 'PRIVILEGE_EFFECT' serial_$r.log && grep -q 'kernelCTF{local-test-89791}' serial_$r.log; then
+              PASS=$((PASS+1))
+            else
+              FAIL=$((FAIL+1))
+            fi
           done
-          sleep 3
-          kill -TERM $PID 2>/dev/null || true
-          sleep 1
-          kill -KILL $PID 2>/dev/null || true
-          wait $PID 2>/dev/null || true
-          echo '=== KEY LINES ==='
-          grep -aE 'GUEST_UNAME|CLIENT_SELECTION|POC_|PTE_|RACE_|PRIVILEGE|ROOT_ONLY|Kernel panic|BUG: KASAN|WARNING:|refcount_t' serial.log | tail -80 || true
-          echo '=== TAIL ==='
-          tail -30 serial.log || true
+          echo "STABILITY PASS=$PASS FAIL=$FAIL"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: poc-89791-serial
-          path: serial.log
+          path: serial_*.log
           if-no-files-found: warn
